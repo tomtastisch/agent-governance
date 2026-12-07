@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Keine.
+
+### Changed
+
+- Keine.
+
+### Fixed
+
+- Keine.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
+## [1.10.0] — 2026-12-07
+
+### Added
+
 - OpenHands-Adapter für den nativen Task-Lifecycle und die Verifikation vor dem
   Abschluss geänderter Aufgaben (PR #172).
 
