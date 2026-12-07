@@ -229,3 +229,59 @@ test("verification evidence requires an actual verification command", async () =
     assert.match(blocked.body.reason, /verify/i);
   } finally { await rm(fx.dir, { recursive: true, force: true }); }
 });
+
+test("possible terminal mutations require separate successful verification", async () => {
+  const cases = [
+    { command: "npm test && touch changed", exit: 0 },
+    { command: "touch changed && false", exit: 1 },
+    { command: "project-script --apply", exit: 0 },
+    { command: "true || npm test", exit: 0 },
+    { command: "npm test", exit: null },
+  ];
+  for (const { command, exit } of cases) {
+    const fx = await fixture();
+    try {
+      await ok(fx, event("UserPromptSubmit", { working_dir: fx.work, message: "Implement feature" }));
+      await savePlan(fx, [activePlan[0]]);
+      await ok(fx, event("PostToolUse", {
+        tool_name: "file_editor",
+        tool_input: { command: "str_replace" },
+        tool_response: { is_error: false },
+      }));
+      await ok(fx, event("PostToolUse", {
+        tool_name: "terminal",
+        tool_input: { command },
+        tool_response: exit === null ? {} : { exit_code: exit },
+      }));
+      const completion = event("PreToolUse", {
+        tool_name: "task_tracker",
+        tool_input: { task_list: [{ ...activePlan[0], status: "done" }] },
+      });
+      const attempt = runHook(fx, completion);
+      assert.equal(attempt.status, 2, command);
+      assert.match(attempt.body.reason, /verify changes/);
+      await ok(fx, event("PostToolUse", {
+        tool_name: "terminal", tool_input: { command: "npm test" }, tool_response: { exit_code: 0 },
+      }));
+      await ok(fx, completion);
+    } finally { await rm(fx.dir, { recursive: true, force: true }); }
+  }
+});
+
+test("oversized plans are rejected without replacing the readable session", async () => {
+  const fx = await fixture();
+  try {
+    await ok(fx, event("UserPromptSubmit", { working_dir: fx.work, message: "Implement feature" }));
+    await savePlan(fx, [activePlan[0]]);
+    const task_list = [{ ...activePlan[0], notes: "x".repeat(270000) }];
+    for (const type of ["PreToolUse", "PostToolUse"]) {
+      const result = runHook(fx, event(type, {
+        tool_name: "task_tracker", tool_input: { task_list }, tool_response: { is_error: false },
+      }));
+      assert.equal(result.status, 2);
+      assert.match(result.body.reason, /size limit/);
+    }
+    await savePlan(fx, [{ ...activePlan[0], status: "done" }]);
+    await ok(fx, event("Stop"));
+  } finally { await rm(fx.dir, { recursive: true, force: true }); }
+});

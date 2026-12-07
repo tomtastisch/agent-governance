@@ -10,8 +10,8 @@ const SID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 const STATUSES = new Set(["todo", "in_progress", "done"]);
 const WRITE_COMMANDS = new Set(["create", "str_replace", "insert", "write", "replace", "delete"]);
 const VERIFY = /^(?:npm (?:test|run (?:test|lint|build|check|typecheck|verify))|pnpm (?:test|lint|build|check|typecheck)|yarn (?:test|lint|build|check)|python3? -m (?:unittest|pytest)|pytest|cargo test|go test|mvn (?:test|verify)|gradle (?:test|check)|\.\/gradlew (?:test|check)|make (?:test|check)|agent-governance verify)(?:\s|$)/;
-const TWRITE = /(?:^|[;&| ]+)(?:rm|mv|cp|mkdir|touch|chmod|chown|git (?:add|commit|push|merge|rebase|checkout|switch|reset|clean)|npm (?:install|i|add|uninstall|remove)|pnpm (?:add|install|remove)|yarn (?:add|install|remove)|sed -i|perl -pi)(?: |$)/;
-const TRO = /^\s*(?:pwd|ls(?: |$)|git (?:status|log|show|diff|branch|rev-parse|remote)(?: |$)|cat |grep |rg |find |head |tail |wc |stat |sed -n |node --version|npm --version|python3? --version)/;
+const STATE_LIMIT = 262144;
+const TRO = /^(?:pwd|ls|cat|grep|rg|find|head|tail|wc|stat|git (?:status|log|show|diff|rev-parse)|(?:node|npm|python3?) --version)(?:\s|$)/;
 
 const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const stateDir = () => process.env.AGENT_GOVERNANCE_OPENHANDS_STATE_DIR
@@ -60,7 +60,7 @@ async function loadState(input) {
   const file = stateFile(input.session_id);
   try {
     const s = await lstat(file);
-    if (!s.isFile() || s.isSymbolicLink() || s.size > 262144 || (s.mode & 0o077) !== 0) {
+    if (!s.isFile() || s.isSymbolicLink() || s.size > STATE_LIMIT || (s.mode & 0o077) !== 0) {
       throw new Error("unsafe_state_file");
     }
     const h = await open(file, C.O_RDONLY | (C.O_NOFOLLOW ?? 0));
@@ -71,13 +71,18 @@ async function loadState(input) {
     throw error;
   }
 }
+const serializeState = (state) => Buffer.from(`${JSON.stringify(state, null, 2)}\n`);
+
 async function saveState(state) {
+  const serialized = serializeState(state);
+  if (serialized.length > STATE_LIMIT) deny("OpenHands session state exceeds the size limit.");
+
   await ensureStateDir();
   const file = stateFile(state.sessionId);
   const temp = `${file}.tmp.${process.pid}`;
   const h = await open(temp, C.O_CREAT | C.O_EXCL | C.O_WRONLY, 0o600);
   try {
-    await h.writeFile(`${JSON.stringify(state, null, 2)}\n`, "utf8");
+    await h.writeFile(serialized);
     await h.sync();
   } finally { await h.close(); }
   await rename(temp, file);
@@ -158,27 +163,26 @@ function transitionError(state, next) {
 }
 
 const command = (input) => typeof input?.command === "string" ? input.command : "";
-function hasWriteRedirect(value) {
-  const sanitized = value
-    .replace(/(?:^|\s)\d*>>?\s*\/dev\/null(?=\s|$)/g, " ")
-    .replace(/(?:^|\s)\d*>>?\s*&\d+(?=\s|$)/g, " ");
-  return /(?:^|\s)\d*>>?\s*[^&\s]+/.test(sanitized);
+function terminalEffect(input) {
+  const value = command(input)
+    .replace(/(?:^|[ \t])\d*>[ \t]*(?:\/dev\/null|&\d+)(?=[ \t]|$)/g, " ")
+    .trim();
+  if (/[;&|<>`$\\\r\n]/.test(value)) return "change";
+  if (VERIFY.test(value)) return "verify";
+  const mutatingOption = /(?:^|\s)(?:-delete|-exec(?:dir)?|-ok(?:dir)?|-fprint\w*|-fprintf|--pre(?:=\S+)?|--output(?:=\S+)?)(?:\s|$)/;
+  return TRO.test(value) && !mutatingOption.test(value) ? "read" : "change";
 }
 function isReadOnly(tool, input) {
   if (tool === "file_editor") return input?.command === "view";
-  if (tool === "terminal") return TRO.test(command(input)) && !TWRITE.test(command(input)) && !hasWriteRedirect(command(input));
+  if (tool === "terminal") return terminalEffect(input) === "read";
   if (tool === "task_tracker") return false;
   return /(?:read|get|list|search|find|view|status|diff|log)/i.test(tool ?? "");
 }
 function isChange(tool, input) {
   if (tool === "file_editor") return WRITE_COMMANDS.has(input?.command);
   if (["apply_patch", "write_file", "edit_file"].includes(tool)) return true;
-  if (tool === "terminal") return TWRITE.test(command(input)) || hasWriteRedirect(command(input));
+  if (tool === "terminal") return terminalEffect(input) === "change";
   return /(?:create|update|delete|write|edit|merge|push|publish|upload|move|rename)/i.test(tool ?? "");
-}
-function isVerification(tool, input) {
-  if (tool !== "terminal") return false;
-  return command(input).split(/&&|;|\|\|/).some((part) => VERIFY.test(part.trim()));
 }
 function succeeded(response) {
   if (!plain(response)) return true;
@@ -202,6 +206,7 @@ async function onPreTool(input) {
     const next = toolInput.task_list;
     const invalid = validatePlan(next);
     if (invalid) deny(invalid);
+    if (serializeState({ ...state, plan: next }).length > STATE_LIMIT) deny("task_tracker plan exceeds the session size limit.");
     const transition = transitionError(state, next);
     if (transition) deny(transition);
     allow();
@@ -213,12 +218,13 @@ async function onPreTool(input) {
 }
 async function onPostTool(input) {
   const state = await loadState(input);
-  if (!succeeded(input.tool_response)) allow();
+  const success = succeeded(input.tool_response);
   const tool = input.tool_name;
   if (tool === "finish") allow();
   state.sequence += 1;
   const toolInput = plain(input.tool_input) ? input.tool_input : {};
   if (tool === "task_tracker") {
+    if (!success) allow();
     const plan = input.tool_response?.task_list ?? toolInput.task_list;
     const invalid = validatePlan(plan);
     if (invalid) throw new Error(`invalid_persisted_plan:${invalid}`);
@@ -228,7 +234,10 @@ async function onPostTool(input) {
   } else {
     if (!isReadOnly(tool, toolInput)) state.substantiveActions += 1;
     if (isChange(tool, toolInput)) state.lastChange = state.sequence;
-    if (isVerification(tool, toolInput)) state.lastVerify = state.sequence;
+    if (tool === "terminal" && success && input.tool_response?.exit_code === 0
+        && terminalEffect(toolInput) === "verify") {
+      state.lastVerify = state.sequence;
+    }
   }
   await saveState(state);
   allow();
