@@ -18,7 +18,7 @@ async function fixture() {
   const bundle = path.join(install, "releases", "1.9.4", "bundle");
   await mkdir(path.join(bundle, "agent-governance"), { recursive: true });
   await mkdir(target, { recursive: true });
-  await mkdir(state, { recursive: true });
+  await mkdir(state, { mode: 0o700 });
   await writeFile(path.join(bundle, "GOVERNANCE.md"), "# Agent Governance\n", "utf8");
   await writeFile(path.join(bundle, "agent-governance", "manifest.toml"), "schema_version = 4\n", "utf8");
   await writeFile(path.join(target, "AGENTS.md"), [
