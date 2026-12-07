@@ -101,19 +101,27 @@ def is_dependabot(pr, repository):
     )
 
 
-def doctor_passed(repository, number, head):
+def doctor_passed(repository, number, branch, head, base):
     runs = github(
         f"repos/{repository}/actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}"
     )["workflow_runs"]
     for run in runs:
-        if (run["head_sha"] != head or run["head_repository"]["full_name"] != repository
-                or not any(pr["number"] == number for pr in run["pull_requests"])):
+        if (run["head_sha"] != head or run["head_branch"] != branch
+                or run["head_repository"]["full_name"] != repository):
             continue
         if run["status"] != "completed" or run["conclusion"] != "success":
             return False
         jobs = github(f"repos/{repository}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
-        return any(job["name"] == "Versions-Doctor" and job["conclusion"] == "success"
-                   for job in jobs)
+        for job in jobs:
+            if job["name"] != "Versions-Doctor" or job["conclusion"] != "success":
+                continue
+            # Dependabot runs can have an empty pull_requests array. The final
+            # CI job runs no package code and records GitHub's PR event identity.
+            log = command("gh", "api", "--allow-escape-sequences",
+                          f"repos/{repository}/actions/jobs/{job['id']}/logs")
+            marker = f"Versions-Doctor verified PR {number} head {head} base {base}"
+            return any(line.rstrip().endswith(marker) for line in log.splitlines())
+        return False
     return False
 
 
@@ -211,7 +219,7 @@ def run():
         git("push", f"--force-with-lease={ref}:{head}", "origin", f"{commit}:{ref}")
         print(f"Prepared #{number} against {base} for {version}. Waiting for its CI.")
         return
-    if not doctor_passed(repository, number, head):
+    if not doctor_passed(repository, number, pr["head"]["ref"], head, base):
         print(f"Waiting for successful Versions-Doctor CI on #{number} at {head}.")
         return
     git("merge-base", "--is-ancestor", base, head)

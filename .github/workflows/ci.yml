@@ -179,7 +179,12 @@ jobs:
     needs: [native-platform, native-package, installer-package, dependency-validation, consistency-tests, release-metadata]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All compatibility, package, dependency, and release checks passed against the PR base."
+      - name: Record verified pull request identity
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: printf 'Versions-Doctor verified PR %s head %s base %s\n' "$PR_NUMBER" "$PR_HEAD" "$PR_BASE"
 
   docs-remote:
     name: Dokumentlinks auf main (blockierend)

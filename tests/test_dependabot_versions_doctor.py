@@ -55,22 +55,24 @@ class VersionsDoctorTest(unittest.TestCase):
             doctor.changed_transitive_pin(baseline, candidate)
 
     def test_only_exact_pr_head_with_successful_doctor_job_passes(self):
-        repo, head = "owner/repo", "a" * 40
+        repo, branch, head, base = "owner/repo", "dependabot/npm_and_yarn/pkg", "a" * 40, "b" * 40
         exact = {"head_sha": head, "head_repository": {"full_name": repo},
-                 "pull_requests": [{"number": 45}], "status": "completed", "conclusion": "success", "id": 9}
+                 "head_branch": branch, "status": "completed", "conclusion": "success", "id": 9}
         for changed in (
             {"head_sha": "b" * 40},
-            {"pull_requests": [{"number": 46}]},
+            {"head_branch": "other"},
             {"conclusion": "failure"},
             {"status": "in_progress"},
         ):
             with self.subTest(changed=changed), patch.object(
                 doctor, "github", return_value={"workflow_runs": [exact | changed]}
             ):
-                self.assertFalse(doctor.doctor_passed(repo, 45, head))
-        for job_result, expected in (("skipped", False), ("success", True)):
-            with self.subTest(job_result=job_result), patch.object(doctor, "github", side_effect=[
+                self.assertFalse(doctor.doctor_passed(repo, 45, branch, head, base))
+        for job_result, log_base, expected in (
+            ("skipped", base, False), ("success", head, False), ("success", base, True),
+        ):
+            with self.subTest(job_result=job_result, log_base=log_base), patch.object(doctor, "github", side_effect=[
                 {"workflow_runs": [exact]},
-                {"jobs": [{"name": "Versions-Doctor", "conclusion": job_result}]},
-            ]):
-                self.assertEqual(doctor.doctor_passed(repo, 45, head), expected)
+                {"jobs": [{"name": "Versions-Doctor", "conclusion": job_result, "id": 22}]},
+            ]), patch.object(doctor, "command", return_value=f"timestamp Versions-Doctor verified PR 45 head {head} base {log_base}"):
+                self.assertEqual(doctor.doctor_passed(repo, 45, branch, head, base), expected)
