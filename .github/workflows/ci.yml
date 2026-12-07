@@ -173,6 +173,14 @@ jobs:
           python3 tools/release_check.py tree
           git diff --check
 
+  versions-doctor:
+    name: Versions-Doctor
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    needs: [native-platform, native-package, installer-package, dependency-validation, consistency-tests, release-metadata]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All compatibility, package, dependency, and release checks passed against the PR base."
+
   docs-remote:
     name: Dokumentlinks auf main (blockierend)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.action == 'published')
