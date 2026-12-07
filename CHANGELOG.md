@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Keine.
+- OpenHands-Adapter für den nativen Task-Lifecycle und die Verifikation vor dem
+  Abschluss geänderter Aufgaben (PR #172).
 
 ### Changed
 
@@ -19,7 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Keine.
+- Direkte npm-Pins werden gegen die Lockfile-Root und die dort aufgelösten Pakete
+  geprüft. CI baut den Kandidaten vor den Paket-Consumer-Tests (PR #171).
+- Node-24-Typdefinitionen auf `24.19.4` aktualisiert (PR #173).
+- Release-Verifikation mit Taskplane-Sperrdateien innerhalb und außerhalb des
+  installierten Bundles per Regressionstest abgesichert.
 
 ### Removed
 

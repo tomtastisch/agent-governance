@@ -42,4 +42,17 @@ fi
 rm -f "$installed_bundle/stray.md"
 node "$repository_root/dist/cli.js" verify "${common[@]}"
 
+# Taskplane-Status gehört in den Workspace, außerhalb des installierten Releases.
+mkdir -p "$installed_bundle/.taskplane"
+touch "$installed_bundle/.taskplane/workflow-example.json.lock"
+if node "$repository_root/dist/cli.js" verify "${common[@]}" >/dev/null 2>&1; then
+  echo "expected Taskplane lock inside the installed bundle to fail release verification" >&2
+  exit 1
+fi
+
+mkdir -p "$target_root/.taskplane"
+mv "$installed_bundle/.taskplane/workflow-example.json.lock" "$target_root/.taskplane/"
+rmdir "$installed_bundle/.taskplane"
+node "$repository_root/dist/cli.js" verify "${common[@]}"
+
 echo "release_verifier_benign_metadata=PASS"

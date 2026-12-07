@@ -135,6 +135,7 @@ jobs:
           npm outdated --json || true
       - name: Verify package integrity and packaging capability
         run: |
+          npm run build
           npm run pack:check
           npm run test:package
 
@@ -153,6 +154,7 @@ jobs:
       - name: Regelwerk-Konsistenz prüfen
         run: |
           python3 -m unittest discover -s tests -v
+          node --test tests/node/openhands_hook.test.mjs
           git diff --check
       - name: Neutralen Harness und Offlinepfad prüfen
         run: tests/e2e/run_neutral_harness.sh
