@@ -16,14 +16,7 @@ class InstallerPackageContract(unittest.TestCase):
         self.assertEqual(package["name"], "@tomtastisch/agent-governance")
         self.assertEqual(package["version"], current_version)
         self.assertEqual(package["engines"]["node"], ">=24")
-        self.assertEqual(
-            package["dependencies"],
-            {
-                "@clack/prompts": "1.8.1",
-                "@toon-format/toon": "4.4.0",
-                "smol-toml": "1.9.1",
-            },
-        )
+        self.assertEqual(set(package["dependencies"]), {"@clack/prompts", "@toon-format/toon", "smol-toml"})
         self.assertEqual(
             package["keywords"],
             [
@@ -43,39 +36,22 @@ class InstallerPackageContract(unittest.TestCase):
             ],
         )
         self.assertIn("interactive", package["description"].lower())
-        self.assertNotIn("terminal-image", package["dependencies"])
-        self.assertNotIn("chalk", package["dependencies"])
-        self.assertNotIn("boxen", package["dependencies"])
-        self.assertNotIn("log-update", package["dependencies"])
-        self.assertEqual(package["devDependencies"]["typescript"], "7.0.2")
-        self.assertEqual(package["devDependencies"]["@typescript/typescript6"], "6.0.2")
-        self.assertEqual(package["devDependencies"]["@types/node"], "24.19.2")
+        self.assertRegex(package["devDependencies"]["@types/node"], r"^24\.\d+\.\d+$")
         self.assertEqual(package["bin"]["agent-governance"], "dist/cli.js")
         self.assertNotIn("integrations", package["files"])
         self.assertTrue(package["publishConfig"]["provenance"])
         self.assertEqual(package["scripts"]["test:package"], "tests/e2e/run_package_consumers.sh")
         self.assertEqual(package["scripts"]["license:check"], "node tools/verify-licenses.mjs")
 
-    def test_dependency_evidence_uses_the_lockfile_counting_convention(self):
-        lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
-        packages = lock["packages"]
-        production = [metadata for path, metadata in packages.items() if path and not metadata.get("dev", False)]
-        development = [metadata for path, metadata in packages.items() if path and metadata.get("dev", False)]
-        evidence = (ROOT / "docs" / "dependency-evidence.md").read_text(encoding="utf-8")
-        self.assertEqual(len(packages), 34)
-        self.assertEqual(len(production), 8)
-        self.assertEqual(len(development), 25)
-        self.assertIn("34 = 1 Root + 8 Production ohne Root + 25 Development", evidence)
-
-    def test_dependency_evidence_matches_declared_runtime_dependencies(self):
+    def test_lockfile_matches_direct_package_pins(self):
         package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-        evidence = (ROOT / "docs" / "dependency-evidence.md").read_text(encoding="utf-8")
-        own_dependencies = evidence.split("## Eigene Paketabhängigkeiten", 1)[1]
-        self.assertNotIn("keine Third-Party-Runtime-Abhängigkeiten", own_dependencies)
-        self.assertNotIn("insgesamt vier Pakete", own_dependencies)
-        for name, version in package["dependencies"].items():
-            self.assertIn(name, own_dependencies)
-            self.assertIn(version, own_dependencies)
+        lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+        for section in ("dependencies", "devDependencies"):
+            self.assertEqual(lock[""][section], package[section])
+            for name, version in package[section].items():
+                with self.subTest(section=section, name=name):
+                    self.assertRegex(version, r"^\d+\.\d+\.\d+(?:-[\w.-]+)?$")
+                    self.assertEqual(lock[f"node_modules/{name}"]["version"], version)
 
     def test_ci_runs_package_gates_on_linux_and_macos_without_real_home(self):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

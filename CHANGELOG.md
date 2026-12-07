@@ -25,6 +25,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Breaking changes:** none
 
+## [1.9.5] — 2026-12-07
+
+### Added
+
+- Keine.
+
+### Changed
+
+- `@clack/prompts` von `1.8.1` auf `1.9.0` aktualisiert und den exakten
+  Laufzeitversionsvertrag, die Lizenzprüfung sowie die Abhängigkeitsnachweise
+  synchronisiert (PR #170).
+
+### Fixed
+
+- Direkte npm-Pins werden gegen die Lockfile-Root und die dort aufgelösten Pakete
+  geprüft. CI baut den Kandidaten vor den Paket-Consumer-Tests (PR #171).
+- Node-24-Typdefinitionen auf `24.19.4` aktualisiert (PR #173).
+- Release-Verifikation mit Taskplane-Sperrdateien innerhalb und außerhalb des
+  installierten Bundles per Regressionstest abgesichert.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
 ## [1.9.4] — 2026-10-14
 
 ### Added

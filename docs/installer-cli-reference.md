@@ -201,6 +201,12 @@ besitzt einen eigenen Aufrufvertrag und orchestriert Auswahl, Tool-Preparation u
   Receipt.
 - **Fail-closed:** `TAMPERED`, `RECOVERY_REQUIRED` und `DOWNGRADE_BLOCKED` sind nicht planbar.
 
+Taskplane benötigt einen eigenen Workspace für seinen veränderlichen Zustand. Verwende die
+Projekt- oder Worktree-Wurzel als Taskplane-Workspace. Die Pfade unter
+`<installation-root>/releases/` dienen ausschließlich der installierten Governance.
+Falls dort Taskplane-Dateien auftauchen, sichere sie außerhalb des Releases, sobald sie
+nicht mehr verwendet werden, und wiederhole `verify` für die betroffenen Bindungen.
+
 ### `install`
 
 - **Art:** mutierend, außer mit `--dry-run`.
