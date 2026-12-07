@@ -1,0 +1,58 @@
+name: Dependabot Versions-Doctor
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-versions-doctor-main
+  cancel-in-progress: false
+
+jobs:
+  process-next:
+    if: >-
+      github.repository == 'tomtastisch/agent-governance' &&
+      github.ref == 'refs/heads/main' &&
+      vars.VERSIONS_DOCTOR_APP_ID != '' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')))
+    runs-on: ubuntu-latest
+    environment: dependabot-versions-doctor
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.11"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        id: bot
+        with:
+          app-id: ${{ vars.VERSIONS_DOCTOR_APP_ID }}
+          private-key: ${{ secrets.VERSIONS_DOCTOR_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: write
+          permission-pull-requests: write
+      # Use only code from main in the job holding the App token.
+      - name: Process the oldest open npm update
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          GIT_AUTHOR_NAME: Versions-Doctor
+          GIT_AUTHOR_EMAIL: versions-doctor@users.noreply.github.com
+          GIT_COMMITTER_NAME: Versions-Doctor
+          GIT_COMMITTER_EMAIL: versions-doctor@users.noreply.github.com
+        run: |
+          gh auth setup-git
+          python3 tools/dependabot_versions_doctor.py

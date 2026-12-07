@@ -173,6 +173,19 @@ jobs:
           python3 tools/release_check.py tree
           git diff --check
 
+  versions-doctor:
+    name: Versions-Doctor
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    needs: [native-platform, native-package, installer-package, dependency-validation, consistency-tests, release-metadata]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record verified pull request identity
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: printf 'Versions-Doctor verified PR %s head %s base %s\n' "$PR_NUMBER" "$PR_HEAD" "$PR_BASE"
+
   docs-remote:
     name: Dokumentlinks auf main (blockierend)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.action == 'published')
