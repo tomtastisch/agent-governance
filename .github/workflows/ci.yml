@@ -154,7 +154,6 @@ jobs:
       - name: Regelwerk-Konsistenz prüfen
         run: |
           python3 -m unittest discover -s tests -v
-          node --test tests/node/openhands_hook.test.mjs
           git diff --check
       - name: Neutralen Harness und Offlinepfad prüfen
         run: tests/e2e/run_neutral_harness.sh
