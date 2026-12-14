@@ -25,6 +25,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Breaking changes:** none
 
+## [1.9.6] — 2026-12-14
+
+### Added
+
+- Keine.
+
+### Changed
+
+- npm-Abhängigkeit `@types/node` von `24.19.4` auf `24.19.5` aktualisiert.
+
+### Fixed
+
+- Keine.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
 ## [1.9.5] — 2026-12-07
 
 ### Added
