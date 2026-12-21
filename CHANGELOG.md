@@ -25,6 +25,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Breaking changes:** none
 
+## [1.9.7] — 2026-12-21
+
+### Added
+
+- Keine.
+
+### Changed
+
+- npm-Abhängigkeit `typescript` von `7.0.2` auf `7.1.2` aktualisiert.
+
+### Fixed
+
+- Keine.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
 ## [1.9.6] — 2026-12-14
 
 ### Added
