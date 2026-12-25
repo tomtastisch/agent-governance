@@ -26,7 +26,12 @@ VENDORED_UPSTREAM = (
     ROOT / "integrations" / "microsoft-agent-governance-toolkit" / "upstream"
 )
 VENDORED_UPSTREAM_ARCHIVE = VENDORED_UPSTREAM / "agent-governance-toolkit-v4.1.0.tar.gz"
-HISTORICAL_MARKER = "Historische Evidenz - nicht normativ"
+# Public evidence documents are in English; historical records in subfolders
+# retain their original German marker. Either form marks non-normative evidence.
+HISTORICAL_MARKERS = (
+    "Historical evidence — not normative",
+    "Historische Evidenz - nicht normativ",
+)
 
 REMOVED_LEGACY_SOURCE_TREES = (
     "adapters",
@@ -308,7 +313,7 @@ class HistoricalEvidenceContract(unittest.TestCase):
         mislabeled = [
             path.relative_to(ROOT).as_posix()
             for path in CURRENT_REFERENCE_FILES
-            if HISTORICAL_MARKER in "\n".join(read(path).splitlines()[:10])
+            if any(marker in "\n".join(read(path).splitlines()[:10]) for marker in HISTORICAL_MARKERS)
         ]
         self.assertEqual(mislabeled, [])
 
@@ -323,7 +328,7 @@ class HistoricalEvidenceContract(unittest.TestCase):
         unmarked = [
             path.relative_to(ROOT).as_posix()
             for path in HISTORICAL_EVIDENCE_FILES
-            if HISTORICAL_MARKER not in "\n".join(read(path).splitlines()[:10])
+            if not any(marker in "\n".join(read(path).splitlines()[:10]) for marker in HISTORICAL_MARKERS)
         ]
         self.assertEqual(unmarked, [])
 

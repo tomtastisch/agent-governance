@@ -1,31 +1,29 @@
-# Dependabot-Versionsdoctor
+# Dependabot Versions Doctor
 
-Der Workflow bearbeitet den ältesten offenen npm-PR von Dependabot gegen den
-aktuellen Zielbranch `main`. Er übernimmt genau einen erhöhten direkten npm-Pin
-mit der zugehörigen Lockfile-Änderung oder einen transitiven Versionswechsel im
-Lockfile und erzeugt den kanonischen Patch-Bump
-einschließlich Changelog, Paketen, Citation und Release-Inventar im selben PR.
+The workflow processes the oldest open npm pull request from Dependabot against the current target
+branch, `main`. It adopts exactly one raised direct npm pin together with the associated lockfile
+change, or one transitive version change in the lockfile, and produces the canonical patch bump —
+including changelog, packages, citation, and release inventory — in the same pull request.
 
-Die CI prüft diesen Stand auf Linux und macOS, mit den unterstützten Node-Versionen,
-Paket-Consumern, Signatur- und Audit-Prüfungen sowie den Konsistenz- und Release-Tests.
-Der Merge setzt einen erfolgreichen Versions-Doctor für genau den vorbereiteten
-PR-Commit voraus. Mit einer neuen Basis wird die Vorbereitung wiederholt.
-Ein Konflikt, ein unverträglicher Pin oder ein roter Lauf hält die Reihenfolge an.
-Der nächste PR wird verarbeitet, nachdem der vordere PR gemergt oder geschlossen wurde.
+CI checks that state on Linux and macOS, with the supported Node versions, package consumers,
+signature and audit checks, and the consistency and release tests. Merging requires a successful
+Versions Doctor run for exactly the prepared pull-request commit. If the base changes, the
+preparation is repeated. A conflict, an incompatible pin, or a red run halts the queue. The next
+pull request is processed once the one ahead of it has been merged or closed.
 
-## Einmalige Einrichtung
+## One-time setup
 
-- Eine private GitHub-App ausschließlich für `tomtastisch/agent-governance` installieren.
-  Sie benötigt `Actions: read`, `Contents: write` und `Pull requests: write`.
-- Die App-ID als Repository-Variable `VERSIONS_DOCTOR_APP_ID` setzen.
-  Den Schlüssel als `VERSIONS_DOCTOR_PRIVATE_KEY` im Actions-Environment
-  `dependabot-versions-doctor` hinterlegen. Das Environment nur für `main` freigeben.
-- Die Review-Pflicht für `main` in einem eigenen Ruleset führen. Darin erhält
-  ausschließlich die App den Bypass-Modus »For pull requests only«. Die strikten
-  CI-Statusprüfungen und die Pflicht zur Auflösung von Gesprächen bleiben separat
-  im Branchschutz. Erst danach die doppelte klassische Review-Pflicht entfernen.
-- Den Workflow manuell starten, um den Zugriff zu prüfen. Erfolgreiche
-  Dependabot-CI-Läufe und der Zeitplan starten die Warteschlange danach automatisch.
+- Install a private GitHub App exclusively for `tomtastisch/agent-governance`. It needs
+  `Actions: read`, `Contents: write`, and `Pull requests: write`.
+- Set the App ID as the repository variable `VERSIONS_DOCTOR_APP_ID`. Store the key as
+  `VERSIONS_DOCTOR_PRIVATE_KEY` in the Actions environment `dependabot-versions-doctor`. Enable
+  that environment for `main` only.
+- Keep the review requirement for `main` in a dedicated ruleset. In that ruleset, only the App
+  receives the bypass mode "For pull requests only". The strict CI status checks and the
+  requirement to resolve conversations remain separately in branch protection. Only then remove
+  the duplicate classic review requirement.
+- Start the workflow manually to verify access. After that, successful Dependabot CI runs and the
+  schedule start the queue automatically.
 
-Signierte Tags und die npm-Veröffentlichung verwenden weiterhin den Release-Prozess
-für die jeweils aktuelle Repository-Version.
+Signed tags and npm publication continue to use the release process for the current repository
+version.

@@ -1,7 +1,7 @@
 {
   "name": "@tomtastisch/agent-governance",
   "version": "1.9.7",
-  "description": "Interactive and transactional Agent Governance CLI with resume, work-item, and forward-only replacement exports",
+  "description": "Interactive, transactional governance CLI for AI coding agents (Claude Code, Codex, OpenCode, OpenClaw): harness-neutral rules, safe reversible installation, resume checkpoints, and work-item classification",
   "keywords": [
     "agent-governance",
     "ai-governance",
@@ -9,6 +9,12 @@
     "policy-as-code",
     "ai-agents",
     "coding-agents",
+    "claude-code",
+    "codex",
+    "opencode",
+    "openclaw",
+    "agents-md",
+    "claude-md",
     "coding-agent-governance",
     "ai-security",
     "developer-tools",
@@ -50,6 +56,7 @@
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
+    "README.de.md",
     "release.files.sha256",
     "VERSION",
     "THIRD_PARTY_NOTICES.md"

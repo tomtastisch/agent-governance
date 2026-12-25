@@ -45,7 +45,7 @@ DOCUMENTATION_LINK_LINE_RE = re.compile(
     r"^- \[[\w ,./&-]+\]\(([^()\s]+)\)$"
 )
 DOCUMENTATION_SECTION_RE = re.compile(
-    r"(?ms)^## Dokumentation\s*$\n(?P<body>.*?)(?=^##\s|\Z)"
+    r"(?ms)^## (?:Documentation|Dokumentation)\s*$\n(?P<body>.*?)(?=^##\s|\Z)"
 )
 
 CANONICAL_DOCUMENT_PATHS = (
@@ -735,7 +735,7 @@ def _check_document_links(root):
     readme = _read("README.md", root_real)
     section = DOCUMENTATION_SECTION_RE.search(readme)
     if section is None:
-        r.add_error("README.md: Abschnitt 'Dokumentation' fehlt")
+        r.add_error("README.md: Abschnitt 'Documentation' fehlt")
         return r
 
     seen = {path: 0 for path in CANONICAL_DOCUMENT_PATHS}
