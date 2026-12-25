@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mitarbeiterfluss, Boundary-Dokument und aktuelle Releasemetadaten."""
+"""Contributor flow, boundary documents, and current release metadata."""
 
 from __future__ import annotations
 
@@ -50,10 +50,13 @@ NORMAL_INSTALLATION_COMMANDS = (
     "npm i @tomtastisch/agent-governance",
     "npx agent-governance init",
 )
-NORMAL_INSTALLATION_SECTION = ("agent governance", "schnellstart")
+NORMAL_INSTALLATION_SECTION = ("agent governance", "quick start")
 ALLOWED_NORMAL_REFERENCE_SECTIONS = frozenset({
-    ("docs/harness-recipes.md", ("harness-rezepte",)),
-    ("docs/installer-architecture.md", ("installerarchitektur 1.0", "init-onboarding und dependency-grenze")),
+    ("docs/harness-recipes.md", ("harness recipes",)),
+    ("docs/installer-architecture.md", ("installer architecture", "init onboarding and the dependency boundary")),
+    # The maintained German README keeps its own quick start; exactly one normal
+    # installation sequence is allowed there, mirroring the English README.
+    ("README.de.md", ("agent governance", "schnellstart")),
 })
 LOW_LEVEL_INVOCATION_RE = (
     r"(?:agent-governance|npx\s+agent-governance|"
@@ -245,12 +248,12 @@ class ReadmeEntryContract(unittest.TestCase):
         self.assertEqual(
             re.findall(r"(?m)^## .+$", README),
             [
-                "## Was ist Agent Governance?",
-                "## Warum Agent Governance?",
-                "## Schnellstart",
-                "## Wie funktioniert es?",
-                "## Dokumentation",
-                "## Support und Lizenz",
+                "## What is Agent Governance?",
+                "## Why Agent Governance?",
+                "## Quick start",
+                "## How does it work?",
+                "## Documentation",
+                "## Support and license",
             ],
         )
 
@@ -270,7 +273,7 @@ class ReadmeEntryContract(unittest.TestCase):
                 self.assertIn(badge, README)
 
     def test_npm_badge_is_version_free_and_has_no_second_manual_version(self):
-        """Ebene A (offline): Der dynamische npm-Badge darf keine hart codierte Version tragen."""
+        """Level A (offline): the dynamic npm badge must not carry a hard-coded version."""
         package_name = PACKAGE["name"]
         npm_badge_url = f"https://img.shields.io/npm/v/{package_name}?style=flat-square"
         self.assertIn(npm_badge_url, README)
@@ -284,7 +287,7 @@ class ReadmeEntryContract(unittest.TestCase):
 
     def test_quickstart_has_the_only_normal_two_command_installation_path(self):
         """Catches a return to a second normal explicit-path quickstart."""
-        section = README.split("## Schnellstart", 1)[1].split("\n## ", 1)[0]
+        section = README.split("## Quick start", 1)[1].split("\n## ", 1)[0]
         self.assertIn("npm i @tomtastisch/agent-governance", section)
         self.assertIn("npx agent-governance init", section)
         self.assertNotIn("agent-governance install", section)
@@ -295,7 +298,7 @@ class ReadmeEntryContract(unittest.TestCase):
 
     def test_quickstart_links_wizard_and_advanced_references_after_commands(self):
         """Catches a quickstart that leaves parameter or target-path questions unnavigable."""
-        section = README.split("## Schnellstart", 1)[1].split("\n## ", 1)[0]
+        section = README.split("## Quick start", 1)[1].split("\n## ", 1)[0]
         after_commands = section.split("```", 2)[2].strip()
         cli_url = f"{self.BLOB_MAIN}/docs/installer-cli-reference.md"
         harness_url = f"{self.BLOB_MAIN}/docs/harness-recipes.md"
@@ -380,12 +383,12 @@ class ReadmeEntryContract(unittest.TestCase):
     def test_overview_graphic_belongs_to_how_it_works(self):
         """Catches the sole overview drifting into the problem or benefit narrative."""
         overview = f"{self.RAW_MAIN}/assets/diagrams/governance-overview.png"
-        how = README.split("## Wie funktioniert es?", 1)[1].split("\n## ", 1)[0]
+        how = README.split("## How does it work?", 1)[1].split("\n## ", 1)[0]
         self.assertEqual(how.count(overview), 1)
 
     def test_why_section_has_three_to_five_compact_benefits(self):
         """Catches a prose-only why section that does not expose the approved benefits."""
-        why = README.split("## Warum Agent Governance?", 1)[1].split("\n## ", 1)[0]
+        why = README.split("## Why Agent Governance?", 1)[1].split("\n## ", 1)[0]
         benefits = re.findall(r"(?m)^- \S.+$", why)
         self.assertGreaterEqual(len(benefits), 3)
         self.assertLessEqual(len(benefits), 5)
@@ -399,7 +402,7 @@ class ReadmeEntryContract(unittest.TestCase):
 
     def test_support_uses_the_canonical_buy_me_a_coffee_button(self):
         """Catches replacement of the functional support button with a plain text link."""
-        support = README.split("## Support und Lizenz", 1)[1]
+        support = README.split("## Support and license", 1)[1]
         image_url = (
             "https://img.buymeacoffee.com/button-api/"
             "?text=Buy%20me%20a%20coffee&emoji=&slug=tomtastisch"
@@ -561,9 +564,9 @@ class CurrentDocumentationBoundaryContract(unittest.TestCase):
         audit = (ROOT / "docs" / "adapter-audit.md").read_text(encoding="utf-8")
         for term in ("Trust Boundaries", "Symlink", "TOCTOU", "Receipt", "Residual"):
             self.assertIn(term, threat)
-        for term in ("schemaVersion", "OUTDATED", "DOWNGRADE_BLOCKED", "Feldsemantik"):
+        for term in ("schemaVersion", "OUTDATED", "DOWNGRADE_BLOCKED", "field semantics"):
             self.assertIn(term, schemas)
-        for term in ("NO_GO", "rulesync", "uri-templates", "keine Runtime-Abhängigkeit"):
+        for term in ("NO_GO", "rulesync", "uri-templates", "no runtime dependency"):
             self.assertIn(term, audit)
 
     def test_installer_security_contract_has_one_narrow_atomicity_boundary(self):
@@ -573,8 +576,8 @@ class CurrentDocumentationBoundaryContract(unittest.TestCase):
             "## In Scope",
             "## Out of Atomic Guarantee",
             "Same-UID-Final-Component-Co-Writer",
-            "kein atomarer Inode-CAS-Vertrag",
-            "kein privilegierter Broker",
+            "no atomic inode CAS contract",
+            "no privileged broker",
             "RENAME_NOREPLACE",
             "RENAME_EXCL",
         ):
@@ -583,8 +586,8 @@ class CurrentDocumentationBoundaryContract(unittest.TestCase):
             "https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-threat-model.md",
             README,
         )
-        self.assertIn("reale Capability-Probe", threat)
-        self.assertIn("verifizierter unveränderlicher Recoveryzustand erhalten", threat)
+        self.assertIn("real capability probe", threat)
+        self.assertIn("verified immutable recovery state is retained", threat)
         for absolute_claim in ("race-free", "TOCTOU-proof", "tamper-proof", "atomic against all concurrent writers"):
             self.assertNotIn(absolute_claim, "\n".join((README, threat, architecture)).lower())
 
@@ -595,10 +598,10 @@ class CurrentDocumentationBoundaryContract(unittest.TestCase):
             "SIGTERM",
             "PREPARED",
             "SIGKILL",
-            "Stromausfall",
+            "power loss",
         ):
             self.assertIn(term, architecture)
-        self.assertNotIn("registriert keine Signalhandler", architecture)
+        self.assertNotIn("registers no signal handlers", architecture)
         cli_reference = CLI_REFERENCE_PATH.read_text(encoding="utf-8")
         for code in ("`130`", "`143`"):
             self.assertIn(code, cli_reference)
@@ -609,7 +612,7 @@ class InstallerCliReferenceContract(unittest.TestCase):
         self.assertTrue(CLI_REFERENCE_PATH.is_file())
         reference = CLI_REFERENCE_PATH.read_text(encoding="utf-8")
         self.assertIn("docs/installer-cli-reference.md", README)
-        self.assertRegex(reference, r"(?i)nicht normative.+CLI-Bedienreferenz")
+        self.assertRegex(reference, r"(?i)non-normative.+CLI reference")
         for command in (
             "inspect", "plan", "install", "verify",
             "status", "update", "uninstall", "rollback",
@@ -622,8 +625,8 @@ class InstallerCliReferenceContract(unittest.TestCase):
         ):
             self.assertIn(f"`{option}`", reference)
         self.assertNotIn("--harness", reference)
-        self.assertRegex(reference, r"(?i)kein cwd-Fallback")
-        self.assertRegex(reference, r"(?i)kein implizites (?:Default-)?Ziel")
+        self.assertRegex(reference, r"(?i)no cwd fallback")
+        self.assertRegex(reference, r"(?i)no implicit (?:default )?target")
 
     def test_only_public_cli_and_checkpoint_references_are_packaged(self):
         packaged_docs = [entry for entry in PACKAGE["files"] if entry.startswith("docs/")]
@@ -648,12 +651,12 @@ class InstallerCliReferenceContract(unittest.TestCase):
         reference = CLI_REFERENCE_PATH.read_text(encoding="utf-8")
         self.assertNotIn("@next", reference)
         self.assertNotIn("@tomtastisch/agent-governance@latest", reference)
-        self.assertIn("## Advanced: Automation und CI", reference)
+        self.assertIn("## Advanced: Automation and CI", reference)
 
     def test_cli_reference_owns_exit_behavior(self):
         """Catches exit behavior being split across lifecycle or schema references."""
         reference = CLI_REFERENCE_PATH.read_text(encoding="utf-8")
-        self.assertIn("## Exitverhalten", reference)
+        self.assertIn("## Exit behavior", reference)
         for code in ("`0`", "`2`", "`4`", "`5`", "`6`", "`130`", "`143`"):
             self.assertIn(code, reference)
 
@@ -704,7 +707,7 @@ class InstallerArchitectureReferenceContract(unittest.TestCase):
     def test_architecture_uses_the_exact_normal_two_command_entry(self):
         architecture = (ROOT / "docs" / "installer-architecture.md").read_text(encoding="utf-8")
         self.assertIn(
-            "`npm i @tomtastisch/agent-governance` gefolgt von\n`npx agent-governance init`",
+            "`npm i @tomtastisch/agent-governance` followed by\n`npx agent-governance init`",
             architecture,
         )
 
@@ -714,23 +717,23 @@ class InstallerArchitectureReferenceContract(unittest.TestCase):
         for term in (
             "<!-- BEGIN AGENT_GOVERNANCE_MANAGED_V1 -->",
             "<!-- END AGENT_GOVERNANCE_MANAGED_V1 -->",
-            "Außenbytes",
-            "LF-/CRLF-Zeilenenden",
-            "doppelte, unvollständige, fremde oder manipulierte Marker scheitern fail-closed",
+            "outside bytes",
+            "LF/CRLF line endings",
+            "duplicate, incomplete, foreign, or tampered markers fail closed",
             "entry.bin",
         ):
             self.assertIn(term, architecture)
         self.assertRegex(
             architecture,
-            r"weder von Uninstall noch durch spätere Transaktionen implizit\s+gelöscht",
+            r"neither uninstall nor later transactions delete it\s+implicitly",
         )
 
     def test_architecture_links_to_schema_owner_instead_of_enumerating_json_or_exits(self):
         """Catches a second JSON or exit-code contract in the lifecycle reference."""
         architecture = (ROOT / "docs" / "installer-architecture.md").read_text(encoding="utf-8")
-        self.assertIn("[JSON-Schemas](installer-json-schemas.md)", architecture)
-        self.assertNotIn("JSON-Schema 1 nennt", architecture)
-        self.assertNotIn("Exitcodes sind", architecture)
+        self.assertIn("[JSON schemas](installer-json-schemas.md)", architecture)
+        self.assertNotIn("JSON schema 1 lists", architecture)
+        self.assertNotIn("exit codes are", architecture)
 
 
 class ReleaseMetadataContract(unittest.TestCase):
@@ -738,7 +741,7 @@ class ReleaseMetadataContract(unittest.TestCase):
         self.assertEqual(PACKAGE["version"], VERSION)
         self.assertEqual(PACKAGE_LOCK["version"], VERSION)
         self.assertEqual(PACKAGE_LOCK["packages"][""]["version"], VERSION)
-        self.assertIn("## Support und Lizenz", README)
+        self.assertIn("## Support and license", README)
         self.assertIn("https://buymeacoffee.com/tomtastisch", README)
         self.assertIn(PACKAGE["license"], README)
         current = CHANGELOG.split(f"## [{VERSION}]", 1)[1].split("\n## [", 1)[0]
@@ -813,13 +816,13 @@ class DocumentationAuthorityParity(unittest.TestCase):
         return re.findall(r"(?m)^### `([a-z][^`]*)`$", reference)
 
     def _documented_exports(self):
-        match = re.search(r"(?m)^- Paketexporte:\s*(.*)$", README)
-        self.assertIsNotNone(match, "README 'Paketexporte' projection line missing")
+        match = re.search(r"(?m)^- Package exports:\s*(.*)$", README)
+        self.assertIsNotNone(match, "README 'Package exports' projection line missing")
         return re.findall(r"`([a-z][a-z0-9_-]*)`", match.group(1))
 
     def _documented_ssot_domains(self):
-        match = re.search(r"(?m)^- SSOT-Domains:\s*(.*)$", README)
-        self.assertIsNotNone(match, "README 'SSOT-Domains' projection line missing")
+        match = re.search(r"(?m)^- SSOT domains:\s*(.*)$", README)
+        self.assertIsNotNone(match, "README 'SSOT domains' projection line missing")
         return re.findall(r"`([a-z][a-z0-9_]*)`", match.group(1))
 
     def test_cli_reference_documents_exactly_the_command_catalog(self):
