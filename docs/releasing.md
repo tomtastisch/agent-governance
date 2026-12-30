@@ -107,12 +107,17 @@ PR/merge path, the signed `v<VERSION>` tag, and the `Trusted Release Tag Gate`
 workflow apply unchanged. That workflow is dispatched manually on `main` with
 the tag as input and verifies tag name, commit reachability from `main`, the
 tag tree's metadata, and the tag signature against the pinned trust anchor;
-neither it nor prepare creates the tag. After the GitHub release is published,
-`Trusted npm Publish` is dispatched on `main` with the signed tag and the
-dist-tag intended for the version (`latest` for a stable version, `next` for a
-prerelease; the workflow enforces this pairing). It rebuilds and verifies the
-package at the signed tag, publishes through npm Trusted Publishing (OIDC) with
-provenance, and its read-back job verifies the published version, the dist-tag,
+neither it nor prepare creates the tag. Publish the GitHub release for the
+verified tag, using the exact tagged commit as its target. The `release.published`
+event runs release and documentation validation. Once both checks pass, CI
+automatically dispatches `Trusted npm Publish` on `main` with the signed tag and
+the npm dist-tag (`latest` for a stable version, `next` for a prerelease).
+A merge or a version bump alone does not publish to npm. The manual
+`Trusted npm Publish` dispatch remains available for recovery if the package
+version has not yet been published. The publisher enforces the dist-tag pairing,
+rebuilds and verifies the package at the signed tag, and publishes through npm
+Trusted Publishing (OIDC) with provenance. Its read-back job verifies the
+published version, the dist-tag,
 the registry integrity and shasum, the SLSA provenance attestation, and the
 registry signatures. Publication and provenance require these remote
 read-backs. No Zenodo record or DOI is created by any tool or workflow in this

@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Keine.
+
+### Changed
+
+- Keine.
+
+### Fixed
+
+- Keine.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
+## [1.9.8] — 2026-12-30
+
+### Added
+
 - English public documentation: `README.md` and the top-level documents in
   `docs/` are now in English, with the German README retained as `README.de.md`.
   Added `SECURITY.md` and `CONTRIBUTING.md`.
@@ -21,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Keine.
+- Publishing a validated GitHub release now starts the trusted npm publish workflow automatically.
 
 ### Removed
 
