@@ -156,6 +156,18 @@ class ReleaseWorkflowSecurityContract(unittest.TestCase):
         for run_block in run_blocks:
             self.assertNotIn("${{", run_block)
 
+    def test_validated_github_release_dispatches_the_trusted_npm_workflow(self):
+        block = _job_block(CI_WORKFLOW, "dispatch-npm-publish")
+        self.assertIn("github.event_name == 'release' && github.event.action == 'published'", block)
+        self.assertIn("needs: [release-validate, docs-remote]", block)
+        self.assertIn("permissions:\n      actions: write\n    steps:", block)
+        self.assertIn("RELEASE_TAG: ${{ github.event.release.tag_name }}", block)
+        self.assertIn("github.event.release.prerelease && 'next' || 'latest'", block)
+        script, = _run_blocks(block)
+        self.assertNotIn("${{", script)
+        self.assertIn('gh workflow run npm-publish.yml --repo "$GITHUB_REPOSITORY" --ref main', script)
+        self.assertIn('-f "tag=$RELEASE_TAG" -f "dist_tag=$NPM_DIST_TAG"', script)
+
     def test_manual_tag_gate_is_default_branch_controlled(self):
         self.assertTrue(
             TAG_GATE_PATH.is_file(),
