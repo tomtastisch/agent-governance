@@ -304,7 +304,7 @@ class ReadmeEntryContract(unittest.TestCase):
         harness_url = f"{self.BLOB_MAIN}/docs/harness-recipes.md"
         self.assertIn(f"]({cli_url})", after_commands)
         self.assertIn(f"]({harness_url})", after_commands)
-        self.assertIn("Advanced", after_commands)
+        self.assertIn("advanced", after_commands)
         self.assertIn("Harness", after_commands)
         self.assertNotIn("](docs/", after_commands)
         self.assertEqual(len(re.findall(r"[.!?](?:\s|$)", after_commands)), 2)
@@ -321,6 +321,8 @@ class ReadmeEntryContract(unittest.TestCase):
             "docs/installer-json-schemas.md",
             "CHANGELOG.md",
             "bundle/GOVERNANCE.md",
+            "SECURITY.md",
+            "CONTRIBUTING.md",
         )
         for path in paths:
             with self.subTest(path=path):

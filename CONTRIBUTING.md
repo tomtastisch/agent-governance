@@ -29,9 +29,10 @@ mention the results in your pull request.
   either side.
 - Keep terminology consistent: harness, entry point, managed block, bundle,
   fail-closed, SSOT, work item, resume checkpoint.
-- The normal installation path is documented exactly once, in the README quick
-  start. Low-level command examples belong in sections marked Advanced,
-  Automation, CI, Low-level, or Troubleshooting.
+- Each language's README has one quick start with the same installation commands.
+  Link to the quick start when documenting installation elsewhere. Low-level command
+  examples belong in sections marked Advanced, Automation, CI, Low-level, or
+  Troubleshooting.
 
 ## Pull requests
 

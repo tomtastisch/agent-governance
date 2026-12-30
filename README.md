@@ -43,7 +43,7 @@ npx agent-governance init
 ```
 
 The wizard supports target selection through passive, non-mutating discovery and only
-runs install and verify after deliberate confirmation. For Advanced automation, CI,
+runs install and verify after deliberate confirmation. For advanced automation, CI,
 and manual diagnostics, the
 [CLI reference](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-cli-reference.md)
 and the [Harness recipes](https://github.com/tomtastisch/agent-governance/blob/main/docs/harness-recipes.md)
@@ -93,8 +93,8 @@ is classified again and the required rule set is loaded.
 missing or more than 24 hours old at site build time appear as "not available".
 Download counts are not user or installation counts.
 
-Security reports: see [SECURITY.md](SECURITY.md). Contributions: see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+See [SECURITY.md](https://github.com/tomtastisch/agent-governance/blob/main/SECURITY.md) for private vulnerability reporting.
+See [CONTRIBUTING.md](https://github.com/tomtastisch/agent-governance/blob/main/CONTRIBUTING.md) to propose changes.
 
 [![Buy Me a Coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=tomtastisch&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff)](https://buymeacoffee.com/tomtastisch)
 
