@@ -1,413 +1,416 @@
-# Installer-CLI-Referenz
+# Installer CLI Reference
 
-> Nicht normative CLI-Bedienreferenz. Maßgeblich bleiben die CLI-Implementierung und ihre Tests.
+> Non-normative CLI reference. The CLI implementation and its tests remain authoritative.
 
-Diese nicht normative CLI-Bedienreferenz erklärt die öffentliche Oberfläche des Installers. Die
-CLI-Implementierung und ihre Tests bleiben Source of Truth; Architektur-, Schema- und
-Sicherheitsverträge werden hier nicht neu definiert.
+This non-normative CLI reference explains the installer's public surface. The CLI implementation
+and its tests remain the source of truth; architecture, schema, and security contracts are not
+redefined here.
 
-## Mentales Modell
+## Mental model
 
-`--installation-root` bezeichnet den absoluten Ort, an dem Agent Governance seine verwalteten
-Releases, Bindings, Receipts und Backups hält. Der typische Wert ist
-`$HOME/.agent-governance`.
+`--installation-root` denotes the absolute location where Agent Governance keeps its managed
+releases, bindings, receipts, and backups. The typical value is `$HOME/.agent-governance`.
 
-`--target-root` bezeichnet bei den Transaktionscommands den bewusst gewählten absoluten globalen
-Instruktionsroot des Ziel-Harnesses, beispielsweise `$HOME/.codex`, `$HOME/.claude`,
-`$HOME/.config/opencode` oder ein tatsächlich verifizierter aktiver OpenClaw-Workspace. Diese
-Commands erkennen keinen Harness und leiten daraus kein Ziel ab.
+For the transaction commands, `--target-root` denotes the deliberately chosen absolute global
+instruction root of the target harness, for example `$HOME/.codex`, `$HOME/.claude`,
+`$HOME/.config/opencode`, or a verified active OpenClaw workspace. These commands do not detect a
+harness and do not derive a target from one.
 
-`--entry-file` bezeichnet den relativen Markdownpfad innerhalb des Target-Roots, etwa
-`AGENTS.md` oder `CLAUDE.md`. Target-Root und Entry-Datei bestimmen gemeinsam die tatsächliche
-globale Einstiegsdatei; die Implementierung validiert und bindet beide Pfadbestandteile sicher,
-statt sie als ungeprüfte Zeichenketten zusammenzufügen.
+`--entry-file` denotes the relative Markdown path inside the target root, such as `AGENTS.md` or
+`CLAUDE.md`. Together, the target root and the entry file determine the actual global entry point;
+the implementation validates and binds both path components safely instead of concatenating them
+as unchecked strings.
 
-Für Transaktionscommands gibt es kein implizites Ziel, kein cwd-Fallback und keine
-Projektinstallation. Die passive Discovery von `init` unterstützt ausschließlich die bewusste
-Zielauswahl; die Vorauswahl unterstützter Harnesses ist ein editierbarer Default, keine implizite
-Mutation und keine fachliche Authority.
+For transaction commands there is no implicit target, no cwd fallback, and no project
+installation. The passive discovery performed by `init` only supports deliberate target selection;
+the preselection of supported harnesses is an editable default, not an implicit mutation and not
+a domain authority.
 
-## Command-Referenz
+## Command reference
 
-### Paket-API: Forward-only Replacement
+### Package API: forward-only replacement
 
-Der additive Export `@tomtastisch/agent-governance/replacement` stellt
-`replaceInstallation(request)` bereit (SemVer minor, kein zusätzlicher CLI-Command).
-Er ersetzt ausschließlich den ausdrücklich gewählten Einstieg durch eine frische
-Installation. Historische Receipts, Bindings und Releases werden weder gelesen noch
-repariert; andere Bindings und der alte Installationsroot bleiben bestehen.
+The additive export `@tomtastisch/agent-governance/replacement` provides
+`replaceInstallation(request)` (SemVer minor, no additional CLI command). It replaces only the
+explicitly chosen entry point with a fresh installation. Historical receipts, bindings, and
+releases are neither read nor repaired; other bindings and the old installation root remain in
+place.
 
 ```js
 import { replaceInstallation } from "@tomtastisch/agent-governance/replacement";
 
 const request = {
   sourceInstallationRoot: "/absolute/old-installation",
-  installationRoot: "/absolute/new-installation", // muss fehlen
+  installationRoot: "/absolute/new-installation", // must not exist
   releaseRoot: "/absolute/verified-package",
   targetRoot: "/absolute/harness-config",
   entryFile: "AGENTS.md",
   // localRules: "/absolute/explicit-private-rules.md", // optional
 };
 const plan = await replaceInstallation({ ...request, dryRun: true });
-// Nach Prüfung des Plans im autorisierten Ziel:
+// After reviewing the plan in the authorized target:
 const result = await replaceInstallation(request);
 ```
 
-Alle Roots müssen kanonisch und absolut sein; die Installationsroots sind disjunkt.
-Target und Entry liegen außerhalb beider Roots, der Release-Root außerhalb der
-Installationsroots. Der neue Root benötigt einen bereits vorhandenen sicheren Parent.
-Entry-Parent und Entry müssen existieren; Symlinks, Hardlinks, nicht reguläre Dateien,
-ungültiges UTF-8 sowie fehlende, doppelte, fremde oder unvollständige Marker werden
-abgelehnt. Genau eine aktuelle Markerhülle ist erforderlich; ihr Inneres bleibt opak.
-Jedes Byte außerhalb der Hülle bleibt erhalten, einschließlich BOM, Zeilenenden und
-Abständen. Historische Angaben wie `Boundary prefix added` erlauben keine Entfernung
-zusätzlicher Bytes.
+All roots must be canonical and absolute; the installation roots are disjoint. The target and the
+entry point lie outside both roots, and the release root lies outside the installation roots. The
+new root requires a pre-existing safe parent. The entry parent and the entry file must exist;
+symlinks, hard links, non-regular files, invalid UTF-8, and missing, duplicate, foreign, or
+incomplete markers are rejected. Exactly one current marker envelope is required; its interior
+remains opaque. Every byte outside the envelope is preserved, including BOM, line endings, and
+spacing. Historical metadata such as `Boundary prefix added` does not permit removing additional
+bytes.
 
-Auch mehrere führende U+FEFF-Codepoints bleiben bytegenau erhalten. Der ursprüngliche
-Entry-Snapshot wird bis zum nativen Schreibaufruf gebunden; gleiche Bytes eines später
-ersetzten Inodes begründen kein Schreibrecht.
+Multiple leading U+FEFF code points are also preserved byte for byte. The original entry snapshot
+stays bound until the native write call; identical bytes in a later replaced inode do not create
+a right to write.
 
-Lokale Regeln werden ausschließlich über `localRules` ausdrücklich übernommen und
-mit dem aktuellen Local-Rules-Vertrag validiert. Der validierte Snapshot wird privat
-isoliert und anschließend durch den normalen Installer übernommen. Ein Release mit
-bereits enthaltenen privaten lokalen Regeln wird abgelehnt; es muss ein sauberes
-Releasepaket sein. Ohne Opt-in werden keine alten Regeln übernommen.
-Die installierte Regeldatei wird an der Aktivierungsgrenze, nach der Verifikation und
-nach der abschließenden Verzeichnissynchronisierung auf erwartete Abwesenheit oder
-die explizit freigegebenen Bytes geprüft; fremde Regeldateien bleiben bei Abbruch erhalten.
+Local rules are carried over only when explicitly requested via `localRules` and are validated
+against the current local-rules contract. The validated snapshot is isolated privately and then
+adopted by the normal installer. A release that already contains private local rules is rejected;
+it must be a clean release package. Without opt-in, no old rules are carried over. The installed
+rules file is checked at the activation boundary, after verification, and after the final
+directory synchronization for expected absence or for the explicitly approved bytes; foreign rules
+files are preserved on abort.
 
-`PLANNED` ist ein schreibfreier Plan ohne `CURRENT`-Aussage und ohne schreibenden
-Native-Probe. Erst der mutierende Aufruf prüft die reale native Capability. Er reserviert
-den neuen Root exklusiv und legt neben dem Entry ein privates Verzeichnis
-`.agent-governance-quarantine-<id>` an. `entry.bin` enthält den vollständigen ursprünglichen
-Entry, `resources.json` ausschließlich Ressourcenreferenzen, `detached.bin` den abgetrennten
-Entry und gegebenenfalls `local-rules.md` den expliziten Regel-Snapshot. Datei- und
-Verzeichnis-Synchronisierung sichern die ursprünglichen Bytes vor dem Abtrennen.
-Die Identitäten von neuem Root und Quarantäne stammen aus dem nativen mkdir-Aufruf;
-JavaScript übernimmt keine danach erneut aufgelöste Ersatzidentität. Vor privaten
-Schreibzugriffen werden außerdem Modus `0700` und aktueller Eigentümer geprüft.
+`PLANNED` is a write-free plan with no `CURRENT` claim and no writing native probe. Only the
+mutating call checks the real native capability. It reserves the new root exclusively and creates
+a private `.agent-governance-quarantine-<id>` directory next to the entry file. `entry.bin` holds
+the complete original entry file, `resources.json` holds only resource references, `detached.bin`
+holds the detached entry file, and `local-rules.md`, when present, holds the explicit rules
+snapshot. File and directory synchronization secure the original bytes before detaching. The
+identities of the new root and the quarantine come from the native mkdir call; JavaScript does not
+adopt a replacement identity resolved afterwards. Before private writes, mode `0700` and the
+current owner are also checked.
 
-`SUCCESS` mit `state: "CURRENT"` setzt frische `verify`- und `status`-Prüfungen voraus.
-`quarantine.directory` und `quarantine.entryPath` referenzieren die beibehaltene Isolation.
-Quarantäne und neuer Root werden auch bei Fehlern niemals automatisch gelöscht.
-`FAILURE` liefert nur `REPLACEMENT_FAILED`, eine feste Phase, Ressourcenreferenzen
-soweit bekannt und `recovery`: `NOT_REQUIRED`, `RESTORED` oder `RETAINED`.
-Ein Ressourcenpfad ist keine Besitz- oder Existenzgarantie: bei einem Fehler kann
-bereits eine Reservierung versucht worden sein oder ein Parent inzwischen ersetzt sein.
-Ausnahmen, private Inhalte und deren Fingerprints werden nicht zurückgegeben.
+`SUCCESS` with `state: "CURRENT"` requires fresh `verify` and `status` checks.
+`quarantine.directory` and `quarantine.entryPath` reference the retained isolation. The quarantine
+and the new root are never deleted automatically, not even on failure. `FAILURE` returns only
+`REPLACEMENT_FAILED`, a fixed phase, resource references as far as they are known, and `recovery`:
+`NOT_REQUIRED`, `RESTORED`, or `RETAINED`. A resource path is not a guarantee of ownership or
+existence: on failure, a reservation may already have been attempted, or a parent may have been
+replaced in the meantime. Exceptions, private content, and their fingerprints are not returned.
 
-Die ursprünglichen Bytes werden bei Fehlern nur zurückgeschrieben, wenn Identität und
-Snapshot des eigenen Live-Entry weiterhin nachweisbar sind oder sein Name fehlt;
-die Neuanlage ist immer no-clobber. Kann Besitz nicht bewiesen werden, bleibt die
-Isolation zur manuellen, erneut autorisierten Wiederherstellung bestehen. Insbesondere
-kann ein interner Installer-Rollback einen neuen Inode erzeugen: dann ist `RETAINED`
-absichtlich konservativ. Vor Wiederherstellung müssen Parent, Live-Entry und
-Quarantäne frisch geprüft werden; niemals einen konkurrierenden Writer überschreiben.
-Der normale Installer-Rollback im neuen Root ist kein Rückweg in den alten Root.
-Für einen erneuten Replacement-Versuch ist wiederum ein neuer, fehlender Root nötig.
+On failure, the original bytes are written back only if the identity and snapshot of the
+replacement's own live entry file remain provable, or if its name is missing; re-creation is
+always no-clobber. If ownership cannot be proven, the isolation remains in place for manual,
+separately authorized recovery. In particular, an internal installer rollback can create a new
+inode; `RETAINED` is then deliberately conservative. Before recovery, the parent, the live entry
+file, and the quarantine must be checked afresh; never overwrite a competing writer. The normal
+installer rollback in the new root is not a path back into the old root. A renewed replacement
+attempt again requires a new, non-existent root.
 
-SIGKILL oder Stromausfall werden nicht als atomar zurückgerollt beschrieben. Die
-dauerhaft gesicherte Isolation ist die Wiederherstellungsgrundlage. Die dokumentierten
-Same-UID-Finalkomponenten-Racegrenzen der nativen Primitiven gelten weiterhin;
-beobachtbare Parent-, Identitäts- und Snapshotwechsel brechen fail-closed ab. Erfolgreiche
-lokale Tests ersetzen keine unabhängige QA/SEC und keine plattformübergreifende CI.
+SIGKILL and power loss are not described as atomically rolled back. The durably secured isolation
+is the basis for recovery. The documented same-UID final-component race limits of the native
+primitives continue to apply; observable parent, identity, and snapshot changes abort fail-closed.
+Successful local tests are no substitute for independent QA/SEC or cross-platform CI.
 
-Die acht Transaktionscommands verlangen denselben expliziten Pfadvertrag. Das interaktive `init`
-besitzt einen eigenen Aufrufvertrag und orchestriert Auswahl, Tool-Preparation und Transaktionen getrennt.
+The eight transaction commands require the same explicit path contract. The interactive `init`
+command has its own invocation contract and orchestrates selection, tool preparation, and
+transactions separately.
 
 ### `init`
 
-- **Art:** interaktiv und nach jeweils ausdrücklicher Bestätigung mutierend.
+- **Kind:** interactive, and mutating only after explicit confirmation in each case.
 
-#### Advanced: Init-Aufrufvarianten und Tool-Preparation
+#### Advanced: init invocation variants and tool preparation
 
-- **Aufrufe:** `agent-governance init` führt Umgebung, Harness-Auswahl, Tool-Preparation und
-  Einrichtung aus. `agent-governance init --skip-tools` überspringt ausschließlich die
-  Tool-Preparation. `agent-governance init tools` führt nur die Tool-Preparation aus;
-  Harness-Discovery, Zielauswahl und Installationstransaktionen laufen dabei nicht.
-- **Optionen:** Bei einem gültigen Init-Aufruf ohne Hilfeoption reserviert `--json` stdout
-  für genau ein strukturiertes Init-Ergebnis oder Fehlerobjekt. Fehler bei der Argumentprüfung
-  werden als JSON auf stderr ausgegeben. Interaktive Anzeigen, Autorisierungsfragen und
-  Provider-Login-Ausgaben verwenden stderr.
-  `--help` und `-h` zeigen die Hilfe. Transaktionsoptionen werden nicht akzeptiert.
-  `tools` und `--skip-tools`, unbekannte Argumente und doppelte Optionen werden auch mit
-  einer Hilfeoption als `INVALID_INVOCATION` abgelehnt.
-- **Zweck:** Für ausgewählte Ziele gilt weiterhin
-  `status -> plan -> [gemeinsame Zielbestätigung] -> install|update -> verify`.
-  Der gemeinsame Tool-Preparation-Orchestrator bereitet ausschließlich GitHub CLI `gh` vor.
-- **Ausgangszustand:** Ein TTY; vollständiger Init verlangt mindestens ein ausgewähltes Ziel.
-  Ohne TTY wird vor Discovery, Prompt und Mutation mit `NON_TTY` abgelehnt.
-- **Tool-Preparation:** Existenz und aktive Anmeldung auf `github.com` werden read-only
-  geprüft. Installation und anschließender provider-nativer Web-Login verlangen getrennte
-  Freigaben mit `USER:`. Installation verwendet auf macOS vorhandenes Homebrew, auf Linux
-  vorhandenes apt mit bereits ausreichenden effektiven Rechten. Paketmanager werden nicht
-  installiert und Rechte nicht automatisch erhöht. Ohne geeigneten Pfad erscheint konkrete
-  manuelle Guidance; danach kann `agent-governance init tools` erneut ausgeführt werden.
-  Auf Linux gegebenenfalls ausschließlich die Paketinstallation manuell mit sudo ausführen,
-  anschließend den Governance-Init ohne Rechteerhöhung starten.
-- **Read-back:** Nach Installation/Login wird der tatsächliche Zustand frisch geprüft.
-  Exit-Code oder Browserabschluss allein begründen kein `READY`. Credentials verbleiben bei gh;
-  es gibt keinen eigenen Credential Store und keine persistente Tool-State-Authority.
-  Erkennt eine ältere gh-Version `auth status --active` nicht, prüft ein read-only Aufruf von
-  `gh api user --hostname github.com --silent` die aktive Anmeldung ohne Antwortausgabe.
-- **Verändert:** Tool-Installation/Login können im vollständigen Init bereits vor der
-  gemeinsamen Zielbestätigung stattfinden, ausschließlich nach der jeweiligen Tool-Freigabe.
-  Zielbindungen ändern sich erst nach ihrer gemeinsamen Bestätigung über die bestehenden
-  Transaktionen. Das Ablehnen einer Tool-Freigabe liefert `SKIPPED` und erlaubt die Zielplanung.
-- **Fehler und Abbruch:** Fehlgeschlagene Preparation liefert `UNSAFE_STATE` mit
-  `reason: "TOOL_PREPARATION_FAILED"`, Guidance und Tool-Ergebnissen; vollständiger Init stoppt
-  vor der Zielplanung/Einrichtung. Ctrl-C liefert `INTERRUPTED` / `CANCELLED` und Exit 130.
-  SIGTERM liefert Exit 143, auch während Discovery, Release-Abfrage und Zielauswahl.
-  Bereits erfolgreich eingerichtete und verifizierte Ziele bleiben bei einem späteren Abbruch
-  oder Setupfehler in `targets` erhalten. Gewöhnliche Setupfehler nach Tool-Preparation oder
-  abgeschlossenen Zielen liefern `reason: "SETUP_FAILED"` mit `toolPreparation` und `error`;
-  vorhandene Fehlercodes, Phasen und Transaktions-Rollback-Ergebnisse bleiben erhalten.
-  Ein Abbruch der Tool-Installation oder
-  Anmeldung benennt `github_cli:install` beziehungsweise `github_cli:login`, Phase `activate`
-  während der Mutation, `verify` beim anschließenden Read-back oder `plan` während einer
-  nachfolgenden separaten Freigabe. Der Effektkontext bleibt über diese Schritte erhalten.
-  `externalEffect` kennzeichnet
-  den externen Zustand als `UNVERIFIED` und den externen Rollback als `NOT_ATTEMPTED`, mit Guidance
-  zur provider-nativen Zustandsprüfung. `rollbackStatus` beschreibt weiterhin ausschließlich die
-  Governance-Transaktion; es verspricht keine Rückabwicklung von Paketmanager oder Anmeldung.
-  Reguläre Tools-only-Init-Ergebnisse enthalten `targets: []`; allgemeine strukturierte
-  Fehlerobjekte verwenden das Fehlerschema ohne dieses Feld.
-- **Fail-closed:** Passive Discovery unterstützt nur die Auswahl; keine implizite
-  Harness-Mutation und keine neue fachliche Authority. Resume startet keine mutierende
-  Preparation, sondern kann auf den expliziten Pfad `agent-governance init tools` verweisen.
+- **Invocations:** `agent-governance init` runs environment checks, harness selection, tool
+  preparation, and setup. `agent-governance init --skip-tools` skips only the tool preparation.
+  `agent-governance init tools` runs only the tool preparation; harness discovery, target
+  selection, and installation transactions do not run in that case.
+- **Options:** For a valid init invocation without a help option, `--json` reserves stdout for
+  exactly one structured init result or error object. Argument-validation errors are emitted as
+  JSON on stderr. Interactive displays, authorization prompts, and provider login output use
+  stderr. `--help` and `-h` show the help and may be combined with a valid variant and `--json`;
+  transaction options are not accepted. `tools` combined with `--skip-tools`, unknown arguments,
+  and duplicate options are rejected as `INVALID_INVOCATION`, even together with a help option.
+- **Purpose:** For selected targets, the sequence remains
+  `status -> plan -> [shared target confirmation] -> install|update -> verify`. The shared tool
+  preparation orchestrator prepares only the GitHub CLI, `gh`.
+- **Starting state:** A TTY; full init requires at least one selected target. Without a TTY, init
+  is rejected with `NON_TTY` before discovery, prompting, and mutation.
+- **Tool preparation:** Presence and active sign-in on `github.com` are checked read-only.
+  Installation and the subsequent provider-native web login require separate approvals marked
+  `USER:`. Installation uses existing Homebrew on macOS and existing apt with already sufficient
+  effective privileges on Linux. Package managers are not installed, and privileges are not
+  elevated automatically. If no suitable path exists, concrete manual guidance is shown; after
+  following it, `agent-governance init tools` can be run again. On Linux, run only the package
+  installation manually with sudo if needed, then start the governance init without privilege
+  elevation.
+- **Read-back:** After installation and login, the actual state is checked afresh. An exit code or
+  a completed browser flow alone does not establish `READY`. Credentials stay with `gh`; there is
+  no dedicated credential store and no persistent tool-state authority. If an older `gh` version
+  does not recognize `auth status --active`, a read-only call to
+  `gh api user --hostname github.com --silent` checks the active sign-in without printing the
+  response.
+- **Changes:** Tool installation and login can take place in full init before the shared target
+  confirmation, but only after the respective tool approval. Target bindings change only after
+  their shared confirmation, via the existing transactions. Declining a tool approval yields
+  `SKIPPED` and allows target planning to proceed.
+- **Errors and abort:** Failed preparation yields `UNSAFE_STATE` with
+  `reason: "TOOL_PREPARATION_FAILED"`, guidance, and tool results; full init stops before target
+  planning and setup. Ctrl-C yields `INTERRUPTED` / `CANCELLED` and exit code 130. SIGTERM yields
+  exit code 143, including during discovery, release lookup, and target selection. Targets that
+  were already set up and verified successfully are retained in `targets` after a later abort or
+  setup error. Ordinary setup errors after tool preparation or completed targets yield
+  `reason: "SETUP_FAILED"` with `toolPreparation` and `error`; existing error codes, phases, and
+  transaction rollback results are preserved. Aborting tool installation or login names
+  `github_cli:install` or `github_cli:login` respectively, phase `activate` during the mutation,
+  `verify` during the subsequent read-back, or `plan` during a subsequent separate approval. The
+  effect context is retained across these steps. `externalEffect` marks the external state as
+  `UNVERIFIED` and the external rollback as `NOT_ATTEMPTED`, with guidance for checking the state
+  through the provider's own means. `rollbackStatus` continues to describe only the governance
+  transaction; it does not promise to undo package-manager or sign-in effects. Regular tools-only
+  init results contain `targets: []`; general structured error objects use the error schema
+  without that field.
+- **Fail-closed:** Passive discovery only supports selection; there is no implicit harness
+  mutation and no new domain authority. Resume does not start mutating preparation, but may point
+  to the explicit `agent-governance init tools` path.
 
 ### `inspect`
 
-- **Art:** read-only.
-- **Zweck:** Ermittelt den Zustand der angegebenen Bindung und des mitgelieferten Releases.
-- **Ausgangszustand:** Jeder sicher lesbare Zustand, einschließlich einer noch nicht installierten
-  Bindung.
-- **Prüft:** Target, Releaseinventar, Managed Block, Current-Metadaten und installierte
-  Releasebindung.
-- **Verändert:** Nichts.
-- **Typisch:** Vor `plan`, bei Diagnose oder zur Zustandsklassifikation.
-- **Fail-closed:** Unsichere Pfade, Symlinks, ungültige Releases und nicht sicher klassifizierbare
-  Persistenz führen nicht zu einer Mutation.
+- **Kind:** read-only.
+- **Purpose:** Determines the state of the given binding and of the bundled release.
+- **Starting state:** Any safely readable state, including a binding that is not yet installed.
+- **Checks:** Target, release inventory, managed block, current metadata, and the installed
+  release binding.
+- **Changes:** Nothing.
+- **Typical use:** Before `plan`, for diagnosis, or for state classification.
+- **Fail-closed:** Unsafe paths, symlinks, invalid releases, and persistence that cannot be
+  classified safely never lead to a mutation.
 
 ### `plan`
 
-- **Art:** read-only; verhält sich stets wie ein Dry Run.
-- **Zweck:** Erzeugt den deterministischen Installationsplan für die explizite Bindung.
-- **Ausgangszustand:** `FRESH`, `ABSENT`, `CURRENT` oder `OUTDATED`; unsichere Zustände werden
-  abgelehnt.
-- **Prüft:** Dieselben Pfad-, Release- und Zustandsgrenzen wie die spätere Operation.
-- **Verändert:** Nichts.
-- **Typisch:** Vor der ersten Installation zur Prüfung von Release, Binding, Entry, Backup und
-  Receipt.
-- **Fail-closed:** `TAMPERED`, `RECOVERY_REQUIRED` und `DOWNGRADE_BLOCKED` sind nicht planbar.
+- **Kind:** read-only; always behaves like a dry run.
+- **Purpose:** Produces the deterministic installation plan for the explicit binding.
+- **Starting state:** `FRESH`, `ABSENT`, `CURRENT`, or `OUTDATED`; unsafe states are rejected.
+- **Checks:** The same path, release, and state boundaries as the later operation.
+- **Changes:** Nothing.
+- **Typical use:** Before the first installation, to review release, binding, entry file, backup,
+  and receipt.
+- **Fail-closed:** `TAMPERED`, `RECOVERY_REQUIRED`, and `DOWNGRADE_BLOCKED` cannot be planned.
 
-Taskplane benötigt einen eigenen Workspace für seinen veränderlichen Zustand. Verwende die
-Projekt- oder Worktree-Wurzel als Taskplane-Workspace. Die Pfade unter
-`<installation-root>/releases/` dienen ausschließlich der installierten Governance.
-Falls dort Taskplane-Dateien auftauchen, sichere sie außerhalb des Releases, sobald sie
-nicht mehr verwendet werden, und wiederhole `verify` für die betroffenen Bindungen.
+Taskplane needs its own workspace for its mutable state. Use the project or worktree root as the
+Taskplane workspace. The paths under `<installation-root>/releases/` serve only the installed
+governance. If Taskplane files appear there, secure them outside the release once they are no
+longer in use, and repeat `verify` for the affected bindings.
 
 ### `install`
 
-- **Art:** mutierend, außer mit `--dry-run`.
-- **Zweck:** Installiert das geprüfte Release und materialisiert den Managed Block sowie die
-  Binding-Metadaten.
-- **Ausgangszustand:** `FRESH`, `ABSENT` oder idempotent `CURRENT`.
-- **Prüft:** Releaseinventar und Digests, explizite Pfade, Native-Capability, Backups,
-  Zwischenstände und abschließendes Postimage.
-- **Verändert:** Verwaltetes Release, Binding, Receipt/Backup und ausschließlich den eigenen
-  Managed Block in der Entry-Datei; optional die expliziten lokalen Regeln.
-- **Typisch:** Nach einem geprüften `plan` für eine neue Bindung.
-- **Fail-closed:** Bei `OUTDATED` ist `update` erforderlich; manipulierte, recoverypflichtige oder
-  Downgrade-Zustände werden nicht installiert.
+- **Kind:** mutating, except with `--dry-run`.
+- **Purpose:** Installs the verified release and materializes the managed block and the binding
+  metadata.
+- **Starting state:** `FRESH`, `ABSENT`, or idempotently `CURRENT`.
+- **Checks:** Release inventory and digests, explicit paths, native capability, backups,
+  intermediate states, and the final postimage.
+- **Changes:** The managed release, binding, receipt/backup, and only its own managed block in the
+  entry file; optionally the explicit local rules.
+- **Typical use:** After a reviewed `plan` for a new binding.
+- **Fail-closed:** With `OUTDATED`, `update` is required; tampered, recovery-requiring, or
+  downgrade states are not installed.
 
 ### `verify`
 
-- **Art:** read-only.
-- **Zweck:** Bestätigt, dass die explizite Bindung exakt dem mitgelieferten Release entspricht.
-- **Ausgangszustand:** `CURRENT`.
-- **Prüft:** Release, Current-Metadaten, Managed Block, Digests und Bindungszustand.
-- **Verändert:** Nichts.
-- **Typisch:** Direkt nach `install` oder `update` und vor weiterer Nutzung.
-- **Fail-closed:** Jeder Zustand außer `CURRENT` schlägt fehl.
+- **Kind:** read-only.
+- **Purpose:** Confirms that the explicit binding matches the bundled release exactly.
+- **Starting state:** `CURRENT`.
+- **Checks:** Release, current metadata, managed block, digests, and binding state.
+- **Changes:** Nothing.
+- **Typical use:** Immediately after `install` or `update`, and before further use.
+- **Fail-closed:** Any state other than `CURRENT` fails.
 
 ### `status`
 
-- **Art:** read-only.
-- **Zweck:** Liefert die Zustands- und Capabilitysicht der expliziten Bindung.
-- **Ausgangszustand:** Jeder sicher lesbare Zustand.
-- **Prüft:** Dieselbe Zustandsbasis wie `inspect`.
-- **Verändert:** Nichts.
-- **Typisch:** Für Betriebsabfragen und Automation, besonders zusammen mit `--json`.
-- **Fail-closed:** Unsichere oder nicht kanonische Pfade werden nicht still als gesunder Zustand
-  behandelt.
+- **Kind:** read-only.
+- **Purpose:** Returns the state and capability view of the explicit binding.
+- **Starting state:** Any safely readable state.
+- **Checks:** The same state basis as `inspect`.
+- **Changes:** Nothing.
+- **Typical use:** For operational queries and automation, especially together with `--json`.
+- **Fail-closed:** Unsafe or non-canonical paths are not silently treated as a healthy state.
 
 ### `update`
 
-- **Art:** mutierend, außer mit `--dry-run`.
-- **Zweck:** Aktualisiert eine bestehende Bindung auf das mitgelieferte neuere Release und kann
-  explizit neue lokale Regeln übernehmen.
-- **Ausgangszustand:** `OUTDATED`; `CURRENT` ist nur idempotent beziehungsweise für einen
-  expliziten Local-Rules-Austausch zulässig.
-- **Prüft:** Bestehendes und neues Release, Binding, lokale Regeln, Backup/Receipt und sämtliche
-  Postimages.
-- **Verändert:** Verwaltetes Release, Current-Metadaten, Receipt/Backup, Managed Block und nur bei
-  entsprechendem Vertrag lokale Regeln.
-- **Typisch:** Nach `inspect` oder `status`, wenn `OUTDATED` gemeldet wird.
-- **Fail-closed:** Auf `FRESH` oder `ABSENT` installiert `update` nicht; Downgrades und manipulierte
-  Zustände bleiben blockiert.
+- **Kind:** mutating, except with `--dry-run`.
+- **Purpose:** Updates an existing binding to the bundled newer release and can explicitly adopt
+  new local rules.
+- **Starting state:** `OUTDATED`; `CURRENT` is permitted only idempotently or for an explicit
+  local-rules exchange.
+- **Checks:** The existing and the new release, binding, local rules, backup/receipt, and all
+  postimages.
+- **Changes:** The managed release, current metadata, receipt/backup, managed block, and local
+  rules only under the corresponding contract.
+- **Typical use:** After `inspect` or `status` reports `OUTDATED`.
+- **Fail-closed:** On `FRESH` or `ABSENT`, `update` does not install; downgrades and tampered
+  states remain blocked.
 
 ### `uninstall`
 
-- **Art:** mutierend, außer mit `--dry-run`.
-- **Zweck:** Entfernt die aktive Bindung, ohne fremde Entry-Bytes zu verändern.
-- **Ausgangszustand:** Eine sicher klassifizierte Bindung; `FRESH` und `ABSENT` sind idempotent.
-- **Prüft:** Managed Block, Current-Metadaten, Releasezustand, Backup und Receipt.
-- **Verändert:** Entfernt ausschließlich den verwalteten Block und die aktive Current-Metadatei;
-  Releases und Recovery-Evidenz bleiben erhalten.
-- **Typisch:** Zum kontrollierten Lösen einer globalen Bindung.
-- **Fail-closed:** Manipulierte oder recoverypflichtige Zustände sowie konkurrierend geänderte
-  Bytes werden nicht überschrieben.
+- **Kind:** mutating, except with `--dry-run`.
+- **Purpose:** Removes the active binding without changing foreign entry bytes.
+- **Starting state:** A safely classified binding; `FRESH` and `ABSENT` are idempotent.
+- **Checks:** Managed block, current metadata, release state, backup, and receipt.
+- **Changes:** Removes only the managed block and the active current metadata file; releases and
+  recovery evidence are retained.
+- **Typical use:** To deliberately dissolve a global binding.
+- **Fail-closed:** Tampered or recovery-requiring states and concurrently changed bytes are not
+  overwritten.
 
 ### `rollback`
 
-- **Art:** mutierend, außer mit `--dry-run`.
-- **Zweck:** Stellt aus dem letzten gebundenen Receipt und dessen verifiziertem Backup den vorherigen
-  Zustand wieder her.
-- **Ausgangszustand:** Ein gültiges, zur expliziten Bindung gehörendes Rollback-Receipt.
-- **Prüft:** Beide Receiptkopien, persistierte Identitäten, Backupdigests, aktuelle Postimages und
-  Native-Capability.
-- **Verändert:** Stellt ausschließlich die receiptgebundenen Entry-, Current- und gegebenenfalls
-  Local-Rules-Zustände wieder her; fremde oder neuere Bytes bleiben unangetastet.
-- **Typisch:** Nach einer fehlgeschlagenen Änderung oder für die bewusste Rückkehr zum gesicherten
-  Vorzustand.
-- **Fail-closed:** Fehlende, stale, manipulierte oder nicht übereinstimmende Recovery-Evidenz wird
-  nicht verwendet.
+- **Kind:** mutating, except with `--dry-run`.
+- **Purpose:** Restores the previous state from the last bound receipt and its verified backup.
+- **Starting state:** A valid rollback receipt belonging to the explicit binding.
+- **Checks:** Both receipt copies, persisted identities, backup digests, current postimages, and
+  native capability.
+- **Changes:** Restores only the receipt-bound entry, current, and, where applicable, local-rules
+  states; foreign or newer bytes remain untouched.
+- **Typical use:** After a failed change, or to deliberately return to the secured prior state.
+- **Fail-closed:** Missing, stale, tampered, or mismatching recovery evidence is not used.
 
-## Options- und Keyword-Referenz
+## Option and keyword reference
+
+The eight transaction commands share the same option set. `init` accepts only `tools`,
+`--skip-tools`, `--json`, and the help options.
 
 ### `--scope global`
 
-- **Pflicht:** Ja.
-- **Typ/Wert:** Keyword; ausschließlich `global`.
-- **Zweck:** Begrenzt die öffentliche CLI auf globale Bindungen.
-- **Sicherheit:** Andere Scopes und Projektinstallationen werden abgelehnt.
-- **Beispiel:** `--scope global`.
-- **Fehlanwendung:** `project` oder ein ausgelassener Scope.
+- **Required:** Yes.
+- **Type/value:** Keyword; only `global`.
+- **Purpose:** Limits the public CLI to global bindings.
+- **Safety:** Other scopes and project installations are rejected.
+- **Example:** `--scope global`.
+- **Misuse:** `project`, or omitting the scope.
 
 ### `--installation-root`
 
-- **Pflicht:** Ja.
-- **Typ:** Absoluter kanonischer Verzeichnispfad.
-- **Zweck:** Hält Releases, Bindings, Receipts und Backups von Agent Governance.
-- **Sicherheit:** Kein relativer Pfad, kein Symlink und keine implizite Basis.
-- **Beispiel:** `--installation-root "$HOME/.agent-governance"`.
-- **Fehlanwendung:** Mit dem Instruktionsroot des Harnesses verwechseln.
+- **Required:** Yes.
+- **Type:** Absolute canonical directory path.
+- **Purpose:** Holds Agent Governance releases, bindings, receipts, and backups.
+- **Safety:** No relative path, no symlink, and no implicit base.
+- **Example:** `--installation-root "$HOME/.agent-governance"`.
+- **Misuse:** Confusing it with the harness instruction root.
 
 ### `--target-root`
 
-- **Pflicht:** Ja.
-- **Typ:** Absoluter kanonischer Verzeichnispfad.
-- **Zweck:** Wählt den bereits bekannten globalen Instruktionsroot explizit aus.
-- **Sicherheit:** Kein relatives Ziel, keine automatische Produkterkennung und kein Defaultziel.
-- **Beispiel:** `--target-root "$HOME/.codex"`.
-- **Fehlanwendung:** Einen falschen oder nicht aktiven Harness-Workspace angeben.
+- **Required:** Yes.
+- **Type:** Absolute canonical directory path.
+- **Purpose:** Explicitly selects the already known global instruction root.
+- **Safety:** No relative target, no automatic product detection, and no implicit default target.
+- **Example:** `--target-root "$HOME/.codex"`.
+- **Misuse:** Giving a wrong or inactive harness workspace.
 
 ### `--entry-file`
 
-- **Pflicht:** Ja.
-- **Typ:** Relativer Markdownpfad innerhalb des Target-Roots.
-- **Zweck:** Bestimmt die globale Einstiegsdatei der Bindung.
-- **Sicherheit:** Absolute Pfade, Traversal und Nicht-Markdown-Dateien werden abgelehnt.
-- **Beispiel:** `--entry-file AGENTS.md`.
-- **Fehlanwendung:** `/absolute/AGENTS.md` angeben.
+- **Required:** Yes.
+- **Type:** Relative Markdown path inside the target root (`.md` or `.markdown`).
+- **Purpose:** Determines the binding's global entry point.
+- **Safety:** Absolute paths, traversal, backslashes, non-canonical forms, and non-Markdown files
+  are rejected.
+- **Example:** `--entry-file AGENTS.md`.
+- **Misuse:** Giving `/absolute/AGENTS.md`.
 
 ### `--local-rules`
 
-- **Pflicht:** Nein.
-- **Typ:** Absoluter kanonischer Pfad zu einer regulären Markdown-Datei.
-- **Zweck:** Übernimmt persönliche lokale Regeln an den vom Manifest festgelegten Ort.
-- **Sicherheit:** Die Quelle muss gültiger kontrollzeichenbegrenzter UTF-8-Text sein; Inhalte werden
-  nicht in CLI-Ausgaben oder Evidenzfingerprints aufgenommen.
-- **Beispiel:** `--local-rules "$HOME/private/agent-rules.md"`.
-- **Fehlanwendung:** Das Governancebundle selbst statt persönlicher Regeln übergeben.
+- **Required:** No.
+- **Type:** Absolute canonical path to a regular Markdown file.
+- **Purpose:** Adopts personal local rules to the location fixed by the manifest.
+- **Safety:** The source must be valid UTF-8 text with restricted control characters; its content
+  is not included in CLI output or evidence fingerprints.
+- **Example:** `--local-rules "$HOME/private/agent-rules.md"`.
+- **Misuse:** Passing the governance bundle itself instead of personal rules.
 
 ### `--dry-run`
 
-- **Pflicht:** Nein.
-- **Typ:** Boolescher Schalter ohne Wert.
-- **Zweck:** Liefert für mutierende Commands den Plan, ohne produktiv zu mutieren.
-- **Sicherheit:** Ermöglicht die Prüfung derselben expliziten Ressourcen vor der Änderung.
-- **Beispiel:** `install ... --dry-run`.
-- **Fehlanwendung:** Einen Wert wie `true` anhängen oder einen Dry Run als ausgeführte Installation
-  behandeln.
+- **Required:** No.
+- **Type:** Boolean switch without a value.
+- **Purpose:** For mutating commands, returns the plan without mutating productively.
+- **Safety:** Allows reviewing the same explicit resources before the change. The switch is
+  accepted for every transaction command; read-only commands never mutate in any case, and `plan`
+  always behaves like a dry run.
+- **Example:** `install ... --dry-run`.
+- **Misuse:** Appending a value such as `true`, or treating a dry run as a performed installation.
 
 ### `--json`
 
-- **Pflicht:** Nein.
-- **Typ:** Boolescher Schalter ohne Wert.
-- **Zweck:** Gibt das geschlossene JSON-Schema 1 statt der kompakten Textausgabe aus.
-- **Sicherheit:** Strukturierte Fehler enthalten keine Local-Rules-Inhalte oder Secrets.
-- **Beispiel:** `status ... --json`.
-- **Fehlanwendung:** Freitextannahmen auf die JSON-Ausgabe anwenden.
+- **Required:** No.
+- **Type:** Boolean switch without a value.
+- **Purpose:** Emits the closed JSON schema 1 instead of the compact text output.
+- **Safety:** Structured errors contain no local-rules content and no secrets.
+- **Example:** `status ... --json`.
+- **Misuse:** Applying free-text assumptions to the JSON output.
 
 ### `--non-interactive`
 
-- **Pflicht:** Nein.
-- **Typ:** Boolescher Schalter ohne Wert.
-- **Zweck:** Kennzeichnet vollständig automatisierte Aufrufe.
-- **Sicherheit:** Erzeugt keine automatische Zustimmung, Zielerkennung oder Approval-Erweiterung.
-- **Beispiel:** `--non-interactive`.
-- **Fehlanwendung:** Den Schalter als Erlaubnis für implizite Pfade verstehen.
+- **Required:** No.
+- **Type:** Boolean switch without a value.
+- **Purpose:** Marks fully automated invocations.
+- **Safety:** Creates no automatic consent, target detection, or approval extension.
+- **Example:** `--non-interactive`.
+- **Misuse:** Reading the switch as permission for implicit paths.
+
+### `--skip-tools`
+
+- **Required:** No; `init` only.
+- **Type:** Boolean switch without a value.
+- **Purpose:** Skips only the tool preparation step in full init; harness selection and setup still
+  run.
+- **Safety:** Cannot be combined with the `tools` variant; the combination is rejected as
+  `INVALID_INVOCATION`.
+- **Example:** `init --skip-tools`.
+- **Misuse:** Passing it to a transaction command, which does not accept it.
 
 ### `--help` / `-h`
 
-- **Pflicht:** Nein.
-- **Typ:** Alternative boolesche Hilfeschalter ohne Wert.
-- **Zweck:** Zeigt die command-spezifische Hilfe vor Pfadprüfung oder Transaktionszugriff.
-- **Sicherheit:** Führt keine Discovery, Transaktion oder Mutation aus.
-- **Beispiel:** `install --help` oder `init -h`.
-- **Fehlanwendung:** Weitere Optionen mit einem Hilfeaufruf kombinieren.
+- **Required:** No.
+- **Type:** Alternative boolean help switches without a value.
+- **Purpose:** Shows the command-specific help before path validation or transaction access. For
+  transaction commands, the help option must be the only argument after the command; for `init`,
+  it may accompany a valid variant and `--json`.
+- **Safety:** Runs no discovery, transaction, or mutation.
+- **Example:** `install --help` or `init -h`.
+- **Misuse:** Combining further options with a transaction command's help invocation.
 
-## Exitverhalten
+## Exit behavior
 
-- `0`: Erfolg.
-- `2`: `INVALID_INVOCATION` für einen ungültigen Aufruf.
-- `4`: `UNSAFE_STATE` für einen nicht sicher klassifizierbaren Zustand.
-- `5`: `VERIFICATION_ROLLED_BACK` für einen Fehler mit erfolgreichem Rollback.
-- `6`: `ROLLBACK_FAILED` für einen fehlgeschlagenen Rollback.
-- `130`: serialisierte Unterbrechung durch `SIGINT` oder ein bewusst abgebrochener `init`-Aufruf
+- `0`: Success.
+- `2`: `INVALID_INVOCATION` for an invalid invocation.
+- `4`: `UNSAFE_STATE` for a state that cannot be classified safely.
+- `5`: `VERIFICATION_ROLLED_BACK` for a failure with successful rollback.
+- `6`: `ROLLBACK_FAILED` for a failed rollback.
+- `130`: Serialized interruption by `SIGINT`, or a deliberately aborted `init` invocation
   (`INTERRUPTED`, reason `CANCELLED`).
-- `143`: serialisierte Unterbrechung durch `SIGTERM`.
+- `143`: Serialized interruption by `SIGTERM`.
 
-## Advanced: Automation und CI
+## Advanced: Automation and CI
 
-Der normale Einstieg steht im [README](../README.md). Für nicht-interaktive Automation, CI oder
-Troubleshooting verwenden die folgenden Low-Level-Commands exakt dieselben expliziten Pfade:
+The normal entry point is in the [README](../README.md). For non-interactive automation, CI, or
+troubleshooting, the following low-level commands use exactly the same explicit paths:
 
 ```sh
-agent-governance plan --scope global --installation-root "$HOME/.agent-governance" --target-root "/absoluter/zielroot" --entry-file "EINSTIEG.md" --non-interactive --json
-agent-governance install --scope global --installation-root "$HOME/.agent-governance" --target-root "/absoluter/zielroot" --entry-file "EINSTIEG.md" --non-interactive --json
-agent-governance verify --scope global --installation-root "$HOME/.agent-governance" --target-root "/absoluter/zielroot" --entry-file "EINSTIEG.md" --non-interactive --json
-agent-governance status --scope global --installation-root "$HOME/.agent-governance" --target-root "/absoluter/zielroot" --entry-file "EINSTIEG.md" --non-interactive --json
+agent-governance plan --scope global --installation-root "$HOME/.agent-governance" --target-root "/absolute/target-root" --entry-file "ENTRY.md" --non-interactive --json
+agent-governance install --scope global --installation-root "$HOME/.agent-governance" --target-root "/absolute/target-root" --entry-file "ENTRY.md" --non-interactive --json
+agent-governance verify --scope global --installation-root "$HOME/.agent-governance" --target-root "/absolute/target-root" --entry-file "ENTRY.md" --non-interactive --json
+agent-governance status --scope global --installation-root "$HOME/.agent-governance" --target-root "/absolute/target-root" --entry-file "ENTRY.md" --non-interactive --json
 ```
 
-Harness-spezifische, extern dokumentierte Rezepte stehen in den
-[Harness-Rezepten](https://github.com/tomtastisch/agent-governance/blob/main/docs/harness-recipes.md).
+Harness-specific, externally documented recipes are in the
+[harness recipes](https://github.com/tomtastisch/agent-governance/blob/main/docs/harness-recipes.md).
 
-## Häufige Fehler
+## Common mistakes
 
-- `--installation-root` und `--target-root` werden verwechselt.
-- Für `--entry-file` wird ein absoluter statt eines relativen Markdownpfads angegeben.
-- `--target-root` wird relativ angegeben oder auf einen nicht aktiven Workspace gesetzt.
-- Ein implizites Produkt- oder Defaultziel wird erwartet, obwohl jedes Ziel explizit sein muss.
-- `update` wird auf `FRESH` oder `ABSENT` wie eine Erstinstallation verwendet.
-- Persönliche lokale Regeln werden mit dem normativen Governancebundle verwechselt.
+- Confusing `--installation-root` and `--target-root`.
+- Giving an absolute instead of a relative Markdown path for `--entry-file`.
+- Giving `--target-root` as a relative path or pointing it at an inactive workspace.
+- Expecting an implicit product or default target, even though every target must be explicit.
+- Using `update` on `FRESH` or `ABSENT` like a first installation.
+- Confusing personal local rules with the normative governance bundle.
 
-## Weiterführende Referenzen
+## Further references
 
-- [README](../README.md) – Schnellstart und Orientierung
-- [Harness-Rezepte](https://github.com/tomtastisch/agent-governance/blob/main/docs/harness-recipes.md) – geprüfte globale Zielpfade
-- [Installerarchitektur](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-architecture.md)
-- [Installer-Threat-Model](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-threat-model.md)
-- [Installer-JSON-Schemas](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-json-schemas.md)
+- [README](../README.md) – quickstart and orientation
+- [Harness recipes](https://github.com/tomtastisch/agent-governance/blob/main/docs/harness-recipes.md) – verified global target paths
+- [Installer architecture](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-architecture.md)
+- [Installer threat model](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-threat-model.md)
+- [Installer JSON schemas](https://github.com/tomtastisch/agent-governance/blob/main/docs/installer-json-schemas.md)

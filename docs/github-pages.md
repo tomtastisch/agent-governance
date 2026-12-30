@@ -1,84 +1,119 @@
-# GitHub Pages: Projektion, Deployment und Search-Verifikation
+# GitHub Pages: Projection, Deployment, and Search Verification
 
-Diese Referenz dokumentiert die statische öffentliche Website des Projekts als reine
-Projektion der bestehenden Authorities. Sie ist keine zweite fachliche, Dokumentations-,
-Versions- oder Command-Authority.
+This reference documents the project's static public website as a pure
+projection of the existing authorities. It is not a second domain,
+documentation, version, or command authority.
 
-## Architektur
+## Architecture
 
 ```text
 Repository / Package / SSOT
         ↓
-tools/site_build.py (deterministischer Build + Verifikation)
+tools/site_build.py (deterministic build + verification)
         ↓
-_site/ (statische HTML-Ausgabe, gitignored)
+_site/ (static HTML output, gitignored)
         ↓
 GitHub Pages (https://tomtastisch.github.io/agent-governance/)
 ```
 
-- Quelle: `site/` (HTML-Templates mit `{{TOKEN}}`-Platzhaltern, `robots.txt`, CSS).
-  `site/assets/favicon.png` ist eine verkleinerte Ableitung des autoritativen
-  `assets/branding/agent-governance-icon.png` (keine zweite Branding-Authority); das
-  vollständige Icon wird nur für Social-Preview (`og:image`) verwendet.
-- Build: `tools/site_build.py build` leitet Version, Package-Name, Installationsweg,
-  Repository-URL und Base-Path aus `VERSION` und `package.json` ab, ersetzt die Tokens,
-  projiziert die Branding-Assets und erzeugt `sitemap.xml` deterministisch aus dem
-  `site/`-Baum. Unbekannte oder fehlerhafte Platzhalter, fehlende Assets, Nicht-GitHub-
-  Repository-URLs und JSON-/HTML-unsichere Authority-Werte scheitern fail-closed.
-- Verifikation: `tests/test_site.py` prüft Base-Path, Canonicals, Meta Descriptions,
-  Sitemap, `robots.txt`, strukturierte Daten, interne Links, Branding-Assets und die
-  Package-Grenze. Der Build mutiert keine npm-Runtime-Artefakte.
-- Deployment: `.github/workflows/pages.yml` baut, verifiziert und deployt ausschließlich
-  auf `main` (Guards `github.ref == 'refs/heads/main'`) über die offiziellen GitHub-Actions
-  (`configure-pages`, `upload-pages-artifact`, `deploy-pages`) mit Least-Privilege-Berechtigungen
-  (Build-Job `contents: read` + `pages: read`; Deploy-Job nur `pages: write` + `id-token: write`).
-  Ein fehlerhafter Build erzeugt kein Deployment. Zusätzlich wird eine
-  Deployment-Protection-Regel (nur Default-Branch) für die `github-pages`-Umgebung empfohlen
-  (Repository-Settings, keine Code-Änderung).
+- Source: `site/` (HTML templates with `{{TOKEN}}` placeholders, `robots.txt`,
+  CSS, and the Google verification file described below).
+  `site/assets/favicon.png` is a downscaled derivative of the authoritative
+  `assets/branding/agent-governance-icon.png` (no second branding authority);
+  the full icon is used only for the social preview (`og:image`).
+- Build: `tools/site_build.py build` derives the version, package name, bin
+  name, description, installation and init command tokens, repository URL,
+  base path, and public URL from `VERSION` and `package.json`, substitutes the
+  tokens, projects the branding and diagram assets (`assets/icon.png`,
+  `assets/terminal.png`, `assets/overview.png`) from their repository paths,
+  and generates `sitemap.xml` deterministically from the `site/` tree (one
+  entry per `index.html` page; `404.html` is not indexable). Unknown or
+  malformed placeholders, missing assets, non-GitHub repository URLs, and
+  JSON/HTML-unsafe authority values fail closed.
+- Verification: `tests/test_site.py` checks the base path, canonicals, meta
+  descriptions, sitemap, `robots.txt`, structured data, internal links,
+  branding assets, and the package boundary; `tests/test_npm_metrics.py` covers
+  the metrics projection below. The build mutates no npm runtime artifacts.
+- Deployment: `.github/workflows/pages.yml` builds, verifies, and deploys
+  exclusively from `main` (job guards `github.ref == 'refs/heads/main'`) via
+  the official GitHub Actions (`configure-pages`, `upload-pages-artifact`,
+  `deploy-pages`) with least-privilege permissions (build job `contents: read`
+  + `pages: read`; deploy job only `pages: write` + `id-token: write`). It
+  triggers on pushes to `main`, on manual dispatch, and on the daily schedule
+  described below. A failed build produces no deployment. A deployment
+  protection rule (default branch only) for the `github-pages` environment is
+  additionally recommended (repository settings, no code change).
 
-## Suchmaschinen-Crawler
+## Daily npm Metrics Projection
 
-`robots.txt` erlaubt Search-Crawler explizit (`Allow: /`) und blockiert keine
-`Disallow`-Regel. AI-Training-Crawler (z. B. `Google-Extended` für Gemini/Vertex AI) werden
-fachlich getrennt behandelt und hier bewusst **nicht** über eine pauschale Regel gesteuert;
-ob sie erlaubt werden, ist eine separate Entscheidung.
+The workflow also runs on a daily schedule at 07:37 UTC (`37 7 * * *`) so the
+download metric shown for the package stays current without a code change.
+Only the first attempt of a scheduled run queries npm: it reads the registry's
+`latest` version and that version's download count for the last seven days
+(`tools/site_build.py npm-metrics`). Pushes, manual dispatches, and re-runs
+never query npm; they read back the already-published snapshot at
+`https://tomtastisch.github.io/agent-governance/metrics/npm-latest-7d.json`
+and reuse it only if it validates and is at most 24 hours old. The build then
+projects the metric to `_site/metrics/npm-latest-7d.json`. If no valid count is
+available, the projection carries an explicit unavailable marker instead of a
+zero or a package-wide total, so a missing counter is never presented as a real
+number.
 
-Hinweis Project-Site: Crawler lesen `robots.txt` gemäß RFC 9309 ausschließlich am
-Origin-Root (`/robots.txt`). Bei einer GitHub-Pages-Projekt-Site liegt die Datei unter
-`/agent-governance/robots.txt` und wird von Crawlern nicht ausgewertet. Die effektive
-Discovery läuft daher über die direkte Sitemap-Einreichung in Search Console/Webmaster Tools;
-eine Origin-Root-`robots.txt` wäre erst mit einer Custom Domain möglich.
+## Search-Engine Crawlers
+
+`robots.txt` explicitly allows search crawlers (`Allow: /`), blocks nothing
+with a `Disallow` rule, and references the sitemap. AI-training crawlers (for
+example `Google-Extended` for Gemini/Vertex AI) are treated as a separate
+domain concern and are deliberately **not** governed by a blanket rule here;
+whether they are allowed is a separate decision.
+
+Note on project sites: under RFC 9309, crawlers read `robots.txt` only at the
+origin root (`/robots.txt`). On a GitHub Pages project site the file lives at
+`/agent-governance/robots.txt` and is not evaluated by crawlers. Effective
+discovery therefore runs through direct sitemap submission in Search
+Console/Webmaster Tools; an origin-root `robots.txt` would only be possible
+with a custom domain.
 
 ## Google Search Console
 
-Die Site ist technisch für die Verifikation vorbereitet. Die eigentliche Property-Erstellung
-und Verifikation ist eine **manuelle, kontogebundene Aktion** und wird nie während Build oder
-Deployment ausgeführt.
+Property creation and verification are **manual, account-bound actions** and are
+never performed during build or deployment. The HTML verification file
+`site/googled39efaf5808490a0.html` is already committed and is projected to the
+site root by every build; whether the Search Console property is verified and
+the sitemap submitted is account-side state that the repository cannot prove.
 
-1. Unter https://search.google.com/search-console/ die Property
-   `https://tomtastisch.github.io/agent-governance/` (URL-Präfix) hinzufügen.
-2. Einen der Verifikationswege wählen:
-   - HTML-Datei: die von Google bereitgestellte Datei in `site/` ablegen und committen;
-     sie wird beim Build nach `_site/` projiziert.
-   - Meta-Tag: das bereitgestellte `<meta name="google-site-verification" ...>` in die
-     relevanten `site/**/index.html`-Templates aufnehmen.
-   - DNS-TXT: ausschließlich außerhalb des Repositorys (bei `tomtastisch.github.io` nicht
-     anwendbar, da die DNS-Zone GitHub gehört — für ein Custom-Domain-Setup relevant).
-3. Nach erfolgreicher Verifikation die Sitemap
-   `https://tomtastisch.github.io/agent-governance/sitemap.xml` einreichen.
+1. At https://search.google.com/search-console/, add the property
+   `https://tomtastisch.github.io/agent-governance/` (URL prefix).
+2. Choose one of the verification routes:
+   - HTML file: the file provided by Google is already present as
+     `site/googled39efaf5808490a0.html`; if Google issues a different file,
+     place it in `site/` and commit it so the build projects it to `_site/`.
+   - Meta tag: add the provided
+     `<meta name="google-site-verification" ...>` to the relevant
+     `site/**/index.html` templates.
+   - DNS TXT: only outside the repository (not applicable for
+     `tomtastisch.github.io`, because the DNS zone belongs to GitHub; relevant
+     for a custom-domain setup).
+3. After successful verification, submit the sitemap
+   `https://tomtastisch.github.io/agent-governance/sitemap.xml`.
 
-Es werden **keine** Verification-Werte, Accountdaten oder Secrets in dieses Repository
-committet. Ein eventuell benötigter öffentlicher Verification-Wert (HTML-Datei oder
-Meta-Tag-Inhalt) wird ausschließlich als öffentliche, von Google bereitgestellte Evidence
-eingebracht.
+No verification values, account data, or secrets are committed to this
+repository beyond the public verification file above. Any public verification
+value that becomes necessary (HTML file or meta-tag content) is added
+exclusively as public, Google-provided evidence.
 
 ## Bing Webmaster Tools
 
-1. Unter https://www.bing.com/webmasters/ die Site `tomtastisch.github.io/agent-governance/`
-   hinzufügen.
-2. Verifikation über das Meta-Tag `<meta name="msvalidate.01" content="...">` in den
-   Site-Templates oder über die XML-Datei `BingSiteAuth.xml` unter `site/`.
-3. Optional IndexNow: Schlüsseldatei `<hex>.txt` unter `site/` ablegen (optionale,
-   providerunabhängige Einreichung; kein zwingender Bestandteil der Erstumsetzung).
+No Bing verification artifact (`BingSiteAuth.xml`, `msvalidate.01` meta tag, or
+IndexNow key file) is currently present in `site/`; adding one is a manual,
+account-bound step like the Google verification.
 
-Wie bei Google wird die Verifikation manuell durchgeführt; keine Secrets im Repository.
+1. At https://www.bing.com/webmasters/, add the site
+   `tomtastisch.github.io/agent-governance/`.
+2. Verify via the meta tag `<meta name="msvalidate.01" content="...">` in the
+   site templates or via the XML file `BingSiteAuth.xml` under `site/`.
+3. Optional IndexNow: place a key file `<hex>.txt` under `site/` (optional,
+   provider-independent submission; not a required part of the initial setup).
+
+As with Google, verification is performed manually; no secrets go into the
+repository.

@@ -1,21 +1,23 @@
-# Harness-Rezepte
+# Harness Recipes
 
-Diese nicht normative Referenz beschreibt vier manuell verifizierte globale Zielpfade. Sie fügt
-keine Harness-Erkennung, Adapter, Hooks oder weitere Runtime-Verhalten hinzu. Der normale
-öffentliche Einstieg ist stets `npm i @tomtastisch/agent-governance` und danach
-`npx agent-governance init`. Die vollständige Semantik von Commands und Optionen steht in der
-[Installer-CLI-Referenz](installer-cli-reference.md).
+The normal public entry point is always `npm i @tomtastisch/agent-governance` followed by
+`npx agent-governance init`. This non-normative reference describes four manually verified global
+target paths for advanced use. It adds no harness detection, adapters, hooks, or further runtime
+behavior. The complete semantics of commands and options are documented in the
+[installer CLI reference](installer-cli-reference.md).
 
-Die folgenden Advanced-/Automation-Rezepte verwenden `--scope global`, einen expliziten absoluten `--installation-root`, einen
-vor der Mutation verifizierten absoluten `--target-root` und einen relativen Markdown-
-`--entry-file`. Vor `install` ist der tatsächlich aktive globale Zielpfad im jeweiligen Harness
-zu prüfen; der Installer leitet ihn nicht selbst ab.
+## Advanced: Automation
+
+The following advanced/automation recipes use `--scope global`, an explicit absolute
+`--installation-root`, an absolute `--target-root` verified before mutation, and a relative Markdown
+`--entry-file`. Before `install`, verify the actually active global target path in the respective
+harness; the installer does not derive it itself.
 
 ## Advanced: Codex
 
-Die [Codex-Dokumentation zu AGENTS.md](https://developers.openai.com/codex/guides/agents-md)
-nennt `${CODEX_HOME:-$HOME/.codex}/AGENTS.md` als globalen Ort, sofern kein vorrangiges
-`AGENTS.override.md` aktiv ist. Nach dieser Prüfung lautet ein Beispiel:
+The [Codex documentation on AGENTS.md](https://developers.openai.com/codex/guides/agents-md) names
+`${CODEX_HOME:-$HOME/.codex}/AGENTS.md` as the global location, unless a higher-precedence
+`AGENTS.override.md` is active. After this check, an example is:
 
 ```sh
 agent-governance install --scope global \
@@ -23,14 +25,14 @@ agent-governance install --scope global \
   --target-root "$HOME/.codex" --entry-file AGENTS.md --non-interactive
 ```
 
-Wenn `CODEX_HOME` gesetzt ist, wird dessen tatsächlich aufgelöster absoluter Wert statt
-`$HOME/.codex` als `--target-root` verwendet.
+If `CODEX_HOME` is set, its actually resolved absolute value is used as `--target-root` instead of
+`$HOME/.codex`.
 
 ## Advanced: Claude Code
 
-Die [Claude-Code-Dokumentation zu Memory](https://code.claude.com/docs/en/memory) beschreibt
-`$HOME/.claude/CLAUDE.md` für persönliche, projektübergreifende Instruktionen. Nach Prüfung dieses
-aktiven Pfads:
+The [Claude Code memory documentation](https://code.claude.com/docs/en/memory) describes
+`$HOME/.claude/CLAUDE.md` for personal, cross-project instructions. After verifying this active
+path:
 
 ```sh
 agent-governance install --scope global \
@@ -40,10 +42,10 @@ agent-governance install --scope global \
 
 ## Advanced: OpenCode V2
 
-Die [OpenCode-V2-Instruktionsdokumentation](https://opencode.ai/v2/docs/instructions) nennt
-`$XDG_CONFIG_HOME/opencode/AGENTS.md`; ohne gesetztes `XDG_CONFIG_HOME` ist dies normalerweise
-`$HOME/.config/opencode/AGENTS.md`. Nach Auflösung des tatsächlich aktiven absoluten Konfigurations-
-roots, beispielsweise:
+The [OpenCode V2 instructions documentation](https://opencode.ai/v2/docs/instructions) names
+`$XDG_CONFIG_HOME/opencode/AGENTS.md`; without `XDG_CONFIG_HOME` set, this is normally
+`$HOME/.config/opencode/AGENTS.md`. After resolving the actually active absolute configuration root,
+for example:
 
 ```sh
 agent-governance install --scope global \
@@ -53,10 +55,10 @@ agent-governance install --scope global \
 
 ## Advanced: OpenClaw
 
-Die [OpenClaw-Dokumentation zum Agent-Workspace](https://docs.openclaw.ai/agent-workspace)
-verwendet `AGENTS.md` im tatsächlich aktiven Agent-Workspace. Der Default
-`$HOME/.openclaw/workspace` kann durch Profile, State-Directory, Environment und Agentkonfiguration
-abweichen. Nur wenn dieser Default nachweislich aktiv ist, ist dieses Beispiel passend:
+The [OpenClaw agent workspace documentation](https://docs.openclaw.ai/agent-workspace) uses
+`AGENTS.md` in the actually active agent workspace. The default `$HOME/.openclaw/workspace` can
+differ due to profiles, state directory, environment, and agent configuration. Only if this default
+is provably active is this example appropriate:
 
 ```sh
 agent-governance install --scope global \
@@ -64,5 +66,4 @@ agent-governance install --scope global \
   --target-root "$HOME/.openclaw/workspace" --entry-file AGENTS.md --non-interactive
 ```
 
-Bei einem anderen aktiven Workspace wird ausschließlich dessen verifizierter absoluter Pfad
-eingesetzt.
+For a different active workspace, use only its verified absolute path.

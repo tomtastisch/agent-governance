@@ -1,29 +1,28 @@
-# Architekturentscheidung: keine Harnessadapter
+# Architecture decision: no harness adapters
 
-> Historische Evidenz - nicht normativ. Diese Datei dokumentiert die verworfene Alternative.
+> Historical evidence — not normative. This file documents the rejected alternative.
 
-## Entscheidung
+## Decision
 
-Der Fremdadapteraudit endete mit `NO_GO`. Der Installer verwendet keine eigene Harnessmatrix und
-keine Runtime-Abhängigkeit zu einem Fremdadapter. Zielroot und Markdown-Entry bleiben vollständig
-explizit; dokumentierte Harnessrezepte werden nicht in Runtime-Presets übersetzt.
+The third-party adapter audit ended in `NO_GO`. The installer uses no harness matrix of its own
+and has no runtime dependency on a third-party adapter. The target root and the Markdown entry
+point remain fully explicit; documented harness recipes are not translated into runtime presets.
 
-## Bewertete Pakete
+## Packages evaluated
 
-- `skills@1.5.23` verteilt Skills, erzeugt aber keine globale persistente Instruktionsbindung; die
-  geprüfte Provenance verwies zudem auf einen Elterncommit mit vorheriger Versionsnummer.
-- `add-mcp@2.2.0` konfiguriert MCP und löst den Governance-Bindingvertrag nicht.
-- `@intellectronica/ruler@0.3.44` unterstützt Projektinstruktionen, aber keine echte globale
-  Zielbindung.
-- `rulesync@16.15.0` wurde wegen großer Runtimefläche und nicht geschlossener Herkunfts- und
-  Lizenzkette über `uri-templates@0.2.0` endgültig ausgeschlossen.
-- Ebenfalls ohne geeigneten Vertrag blieben `@dallay/agentsync`, `aitoolsync`, `glooit`,
+- `skills@1.5.23` distributes skills but creates no global, persistent instruction binding; the
+  provenance examined also pointed to a parent commit carrying a previous version number.
+- `add-mcp@2.2.0` configures MCP and does not satisfy the governance binding contract.
+- `@intellectronica/ruler@0.3.44` supports project instructions but no true global target binding.
+- `rulesync@16.15.0` was definitively ruled out because of its large runtime surface and the
+  unclosed provenance and license chain through `uri-templates@0.2.0`.
+- Likewise without a suitable contract: `@dallay/agentsync`, `aitoolsync`, `glooit`,
   `sync-agents-settings`, `@panishandsome/agentsync`, `ai-rules-sync`, `sync-ai-context`,
-  `agent-rules` und `@fialhosoft/agentlink`.
+  `agent-rules`, and `@fialhosoft/agentlink`.
 
-## Konsequenzen
+## Consequences
 
-Die Runtime kennt weder Codex, Claude Code, OpenCode, OpenClaw noch andere Produktnamen. Sie
-verarbeitet nur generische Dateien, Releaseinventar, Managed Block, Backup und Receipt. Neue
-Harnesses benötigen ausschließlich ein extern verifiziertes Befehlsrezept und eine reale Fresh
-Session; sie rechtfertigen keine Adapterdependency.
+The runtime knows neither Codex, Claude Code, OpenCode, OpenClaw, nor any other product name. It
+processes only generic files, the release inventory, the managed block, backup, and receipt. New
+harnesses require only an externally verified command recipe and a real fresh session; they do not
+justify an adapter dependency.

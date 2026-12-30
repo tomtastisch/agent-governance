@@ -1,19 +1,21 @@
-# Persistente Resume-Checkpoints
+# Persistent Resume Checkpoints
 
-Der Paket-Subpfad `@tomtastisch/agent-governance/resume-checkpoint` materialisiert
-den bestehenden [Resume-Vertrag](../bundle/agent-governance/modules/resume.md).
-Er ersetzt weder Repository/Git/GitHub/Governance als Authority noch deren
-Revalidierung. Er entscheidet keine Readiness, startet keinen Harness und führt
-keinen Work-Item-Lifecycle. Die additive öffentliche API erfordert SemVer minor;
-vor Veröffentlichung ist die Klassifikation erneut am dann aktuellen Vertrag zu prüfen.
+The package subpath `@tomtastisch/agent-governance/resume-checkpoint` materializes
+the existing [resume contract](../bundle/agent-governance/modules/resume.md).
+It replaces neither the repository, Git, GitHub, nor governance as an authority,
+nor their revalidation. It decides no readiness, starts no harness, and runs no
+work-item lifecycle. The export was introduced as an additive public API with a
+SemVer minor release (1.6.0) and is part of the published package surface.
 
-## Verwendung während der Arbeit
+## Using Checkpoints During Work
 
-Der Aufrufer erstellt einen expliziten privaten Ordner (`0700`, eigener Benutzer,
-absoluter kanonischer Pfad ohne Symlinks). Dateien werden mit `0600` angelegt.
-Ein Ordner gehört genau einem Auftrag. Die vorhandenen nativen Primitiven
-unterstützen macOS und Linux auf arm64/x64; fehlt diese Capability, scheitert
-die Schreibwirkung. Es gibt keine Fallback-Schreibtechnik mit schwächeren Garantien.
+The caller creates an explicit private directory (`0700`, owned by the calling
+user, an absolute canonical path without symlinks); `ResumeCheckpointStore.open()`
+does not create or infer it. Checkpoint files are created with `0600`. One
+directory belongs to exactly one task, and the task identity (`taskId`) cannot
+change across its generations. The existing native primitives support macOS and
+Linux on arm64/x64; if that capability is missing, the write fails. There is no
+fallback write technique with weaker guarantees.
 
 ```ts
 import { ResumeCheckpointStore } from "@tomtastisch/agent-governance/resume-checkpoint";
@@ -21,7 +23,7 @@ import type { ResumeState } from "@tomtastisch/agent-governance/resume-checkpoin
 
 const checkpoint = await ResumeCheckpointStore.open("/absolute/private/resume-task");
 const previous = await checkpoint.read();
-// state kommt aus bestätigten Authorities, nicht aus Chat oder TOON.
+// state comes from confirmed authorities, not from chat or TOON.
 const state: ResumeState = {
   projection: {
     taskId: "issue-87", objective: "Resume materialisieren", scope: ["resume"],
@@ -34,118 +36,132 @@ const state: ResumeState = {
     dependencies: "lockfile-identity", configuration: "configuration-identity",
     governance: "governance-identity", environment: "environment-identity",
   },
-  authorities: ["git:repository", "github:issue-87"], // in Prioritätsordnung
+  authorities: ["git:repository", "github:issue-87"], // in priority order
   activeTask: "tests", taskStatus: "RUNNING", decisions: [],
   evidenceReferences: [], workItem: "github:issue-87", externalEffects: [],
 };
 const confirmed = await checkpoint.materialize({
   eventId: "task-tests-started", trigger: "task_started", expected: previous, state,
 });
-// Eine neue Instanz muss ohne vorherigen Chat dieselben persistenten Bytes verwenden.
+// A new instance must use the same persisted bytes without any prior chat.
 const fresh = await ResumeCheckpointStore.open("/absolute/private/resume-task");
 const toon = await fresh.toToon(confirmed!);
 await fresh.validateToon(toon, confirmed!);
 ```
 
-`MATERIALIZATION_TRIGGERS` exportiert die 21 Ereignisklassen aus RES-022.
-`message` ist explizit irrelevant und erzeugt keinen Checkpoint; unbekannte Trigger
-scheitern. Identischer Zustand erzeugt keine unnötige Generation. `eventId` ist eine
-stabile fachliche Ereigniskennung; ihre Wiederholung mit derselben Vorgängerbindung,
-demselben Trigger und Inhalt ist idempotent. Eine bereits überholte oder widersprüchliche
-Event-ID wird abgelehnt. `expected` bindet Generation **und** Fingerprint; nach einem
-Konflikt müssen Authorities und letzter Checkpoint erneut gelesen werden.
+Besides `ResumeCheckpointStore`, the subpath exports `MATERIALIZATION_TRIGGERS`
+and the types `CheckpointIdentity`, `ResumeCheckpoint`, `ResumeState`,
+`ExternalEffect`, `MaterializationTrigger`, `MaterializationRequest`,
+`EffectReadback`, and `ReadEffect`. The optional `PersistenceObserver` accepted
+by `materialize()` is a diagnostic boundary callback only; it is never a harness
+hook or an authorization provider.
 
-Ein real vorhandener Lifecycle-Adapter könnte `await checkpoint.flush()` aufrufen.
-Das Repository installiert keinen Compaction-Hook. `flush()` synchronisiert und
-validiert ausschließlich bereits materialisierten Zustand; es errät keinen noch
-nicht übergebenen Modellzustand. Jeder relevante Übergang muss vorher `materialize`
-verwenden. Compaction ohne Hook, Sessionwechsel und Prozessabbruch verwenden denselben
-Speichervertrag.
+`MATERIALIZATION_TRIGGERS` exports the 21 event classes from RES-022. `message`
+is explicitly irrelevant: it materializes nothing and returns the current
+checkpoint (or `null`) without evaluating the rest of the request. Unknown
+triggers fail. Identical state creates no unnecessary generation; the confirmed
+current checkpoint is returned instead. `eventId` is a stable domain event
+identifier; repeating it with the same predecessor binding, the same trigger,
+and the same content is idempotent, while an already superseded or conflicting
+event ID is rejected. `expected` binds generation **and** fingerprint; after a
+conflict, the authorities and the last checkpoint must be read again.
 
-## Recovery, Atomicität und Datenhygiene
+A real lifecycle adapter could call `await checkpoint.flush()`. The repository
+installs no compaction hook. `flush()` only synchronizes the directory and
+validates and returns already-materialized state; it never guesses model state
+that has not been handed over. Every relevant transition must use `materialize`
+first. Compaction without a hook, session changes, and process aborts all use
+the same storage contract.
 
-Jede Generation ist eine vollständige kanonische JSON-Projektion mit Schema-Version,
-Event-ID, Vorgängerbindung und Inhaltsfingerprint. Eine private Staging-Datei wird
-vollständig geschrieben und synchronisiert. Die vorhandene exklusive native Rename-
-Primitive veröffentlicht sie unter der Folgegeneration (`1.json`, `2.json`, ...).
-Danach wird der Ordner synchronisiert und der publizierte Checkpoint zurückgelesen.
-Der Erfolg wird erst danach zurückgegeben. Ein Fehler nach Publikation ist kein
-Erfolgsnachweis für den Aufruf; Recovery kann die vollständige Generation erneut
-validieren. Ein Abbruch vor Publikation lässt die vorherige Generation nutzbar.
+## Recovery, Atomicity, and Data Hygiene
 
-Konkurrierende Writer können denselben Generationsnamen nicht ersetzen. Abgebrochene
-`.stage-<UUID>`-Dateien bleiben unpubliziert und werden nie als Checkpoint akzeptiert.
-Der Store entfernt weder diese Artefakte noch alte Generationen automatisch. Ein
-beschädigter publizierter Zustand, eine Lücke oder falsche Vorgängerbindung führt
-zum Abbruch statt zu stiller Rückstufung. Diese Historie ist Checkpoint-Versionierung,
-keine zweite fachliche Source of Truth. Prüfsummen belegen Konsistenz, keine
-Authentizität gegen einen Angreifer mit denselben OS-Rechten. Die Autorität bleibt
-bei den revalidierten Quellen. Persistierte Dateien nicht manuell umschreiben.
+Each generation is a complete canonical JSON projection with a schema version,
+event ID, predecessor binding, and content fingerprint. A private staging file
+is written in full and synchronized. The existing exclusive native rename
+primitive publishes it under the next generation name (`1.json`, `2.json`, ...).
+The directory is then synchronized and the published checkpoint is read back;
+success is returned only after that. An error after publication is not proof of
+success for the call; recovery can validate the complete generation again. An
+abort before publication leaves the previous generation usable.
 
-Schemafelder sind geschlossen; pro Checkpoint gelten 256 KiB, pro Textfeld 8192
-Zeichen und pro Liste 1024 Elemente als Obergrenzen. Keine Rohdaten-Payloads,
-Chattranskripte, Logs, Credentials oder Credential-Derivate übergeben. Der Aufrufer
-ist verantwortlich für die Auswahl ausschließlich nicht sensitiver Metadaten und
-Referenzen. Zusätzliche Musterprüfungen erkennen bekannte Credential-Formen, können
-aber nicht jeden beliebigen geheimen Wert als solchen erkennen. Auch generierte
-Fingerprints dürfen ausschließlich nicht sensitive Metadaten binden. Es gibt keine
-Netzwerkzugriffe oder Telemetrie durch den Store.
+Concurrent writers cannot replace the same generation name. Aborted
+`.stage-<UUID>` files remain unpublished and are never accepted as checkpoints,
+and any other unexpected directory entry fails closed. The store automatically
+removes neither those artifacts nor old generations. A damaged published state,
+a gap, or a wrong predecessor binding aborts instead of silently downgrading.
+This history is checkpoint versioning, not a second domain source of truth.
+Checksums prove consistency, not authenticity against an attacker with the same
+OS rights. Authority remains with the revalidated sources. Do not rewrite
+persisted files manually.
 
-## Resume, Evidence und TOON
+Schema fields are closed. The limits are 256 KiB per checkpoint file, 8192
+characters per text field, and 1024 elements per list. Never pass raw-data
+payloads, chat transcripts, logs, credentials, or credential derivatives. The
+caller is responsible for selecting only non-sensitive metadata and references.
+Additional pattern checks recognize known credential shapes but cannot recognize
+every arbitrary secret value as such. Generated fingerprints may likewise bind
+only non-sensitive metadata. The store makes no network requests and sends no
+telemetry.
 
-`read(expected?)` prüft sämtliche publizierten Generationen, Schema, Größen,
-Dateitypen/-rechte, Vorgängerbindungen und Inhaltsfingerprints. Eine erwartete
-Identität verhindert die Verwendung einer inzwischen überholten Generation.
-Danach führt der Konsument den bestehenden RES-003..015-Preflight aus: Auftrag,
-Scope, Repository/Worktree/Branch, Exact Head und Dirty-State sowie relevante
-Konfiguration, Dependencies, Governance und Environment an ihren Authorities prüfen.
-Bei geänderten Bindungen werden betroffene Ergebnisse gemäß RES-007 invalidiert;
-der Store übernimmt diese fachliche Entscheidung nicht und baselinet nie implizit neu.
+## Resume, Evidence, and TOON
 
-Die Evidence-Bindungsmatrix bleibt die vorhandene `ResumeProjection`. `INCOMPLETE`
-wird separat geführt und darf nicht zugleich `REUSE` sein. Details bleiben in
-`evidenceReferences`; `evidenceReference(expected, id, exists)` fragt nur die benötigte
-Referenz über den vom Konsumenten gelieferten Authority-Callback ab. Ein fehlendes
-Artefakt scheitert. Existenz allein belegt keine fachliche Gültigkeit. Auth, CI,
-Registry, Security-Advisories und andere volatile Quellen benötigen frischen Readback.
+`read(expected?)` checks all published generations, schema, sizes, file types
+and permissions, predecessor bindings, and content fingerprints. An expected
+identity prevents using a generation that has since been superseded. The
+consumer then runs the existing RES-003..015 preflight: check the task, scope,
+repository/worktree/branch, exact head, and dirty state, plus the relevant
+configuration, dependencies, governance, and environment, at their authorities.
+If bindings have changed, affected results are invalidated under RES-007; the
+store does not make that domain decision and never re-baselines implicitly.
 
-`toToon(expected)` nimmt keinen frei konstruierten Projektionsinhalt entgegen:
+The evidence binding matrix remains the existing `ResumeProjection`.
+`INCOMPLETE` evidence is tracked separately and must not simultaneously be
+`REUSE`, and every evidence or incomplete-evidence ID needs a matching entry in
+`evidenceReferences`. Details stay in `evidenceReferences`;
+`evidenceReference(expected, id, exists)` queries only the needed reference
+through the authority callback supplied by the consumer. A missing artifact
+fails. Existence alone proves no domain validity. Auth, CI, registries, security
+advisories, and other volatile sources require a fresh read-back.
+
+`toToon(expected)` accepts no freely constructed projection content:
 
 ```text
-persistierter Checkpoint → lesen → vollständig validieren
-→ ResumeProjection ableiten → bestehender TOON-Codec
+persisted checkpoint → read → validate in full
+→ derive ResumeProjection → existing TOON codec
 ```
 
-`validateToon(text, expected)` prüft zusätzlich zur Codec-Struktur und Fingerprint-
-Bindung den vollständigen abgeleiteten Projektionsinhalt gegen den erneut gelesenen
-Checkpoint. Ein kopierter Fingerprint kann manipulierte TOON-Felder nicht legitimieren.
-Der bisherige `resume-toon`-Export bleibt unverändert als Codec verfügbar; sein
-`encodeResumeProjection()` allein ist kein Persistenznachweis. Granulare Evidence-
-Bindings werden durch die globale Checkpoint-Integritätsbindung nicht ersetzt.
+`validateToon(text, expected)` checks, in addition to the codec structure and
+the fingerprint binding, the complete derived projection content against the
+checkpoint read again. A copied fingerprint cannot legitimize manipulated TOON
+fields. The existing `resume-toon` export remains unchanged as a codec; its
+`encodeResumeProjection()` alone is no proof of persistence. Granular evidence
+bindings are not replaced by the global checkpoint integrity binding.
 
-## Externe Wirkungen
+## External Effects
 
-Zuerst wird mit Trigger `effect_prepared` eine Operation in `externalEffects`
-materialisiert: `operationId`, `target`, `action`, sichere `inputBindings`,
-`state: "PREPARED"`, `readbackReference: null`. Alle früheren Operationsidentitäten
-bleiben erhalten. Ziel, Aktion und Inputs einer Operation sind unveränderlich.
+First, an operation is materialized in `externalEffects` with trigger
+`effect_prepared`: `operationId`, `target`, `action`, safe `inputBindings`,
+`state: "PREPARED"`, `readbackReference: null`. All earlier operation identities
+are retained. The target, action, and inputs of an operation are immutable.
 
-`executeEffect(expected, operationId, execute, readback)` beansprucht die vorbereitete
-Operation exklusiv durch einen vorab persistierten `UNKNOWN`-Zustand. Erst dann läuft
-der bereits autorisierte `execute`-Callback. Bei Throw/Abbruch bleibt `UNKNOWN`;
-eine erneute Ausführung ist gesperrt. Der Readback-Callback liefert die exakt gleiche
-Operation-Bindung, `outcome: "APPLIED" | "NOT_APPLIED" | "UNKNOWN"` und eine sichere
-`reference` (`null` bei UNKNOWN). Nur gebundener Readback erzeugt COMMITTED.
+`executeEffect(expected, operationId, execute, readback)` claims the prepared
+operation exclusively through a pre-persisted `UNKNOWN` state. Only then does
+the already-authorized `execute` callback run. On a throw or abort, the state
+remains `UNKNOWN` and re-execution is blocked. The read-back callback returns
+the exactly matching operation binding, `outcome: "APPLIED" | "NOT_APPLIED" |
+"UNKNOWN"`, and a safe `reference` (required for `APPLIED` and `NOT_APPLIED`,
+`null` for `UNKNOWN`). Only a bound read-back produces `COMMITTED`.
 
-`recoverEffect(expected, operationId, readback)` fragt ausschließlich die externe
-Authority ab und besitzt keinen Effect-Callback. Ein Readback darf NOT_APPLIED nur
-melden, wenn er Nichtvollzug **und** fehlende aktive/ausstehende Ausführung belegt.
-Bei einem noch laufenden Prozess, eventual consistency oder unklarem Remotezustand
-muss er UNKNOWN liefern. Der Store kann diese fachspezifische Authority nicht ersetzen.
-Nach NOT_APPLIED ist eine explizite neue PREPARED-Generation für dieselbe Operation
-möglich; Autorisierung, frische Inputs und Prozesse sind erneut zu prüfen. Bereits
-COMMITTED führt bei wiederholtem `executeEffect` zu keiner weiteren Wirkung.
+`recoverEffect(expected, operationId, readback)` queries only the external
+authority and has no effect callback. A read-back may report `NOT_APPLIED` only
+if it proves both non-execution **and** the absence of an active or pending
+execution. With a still-running process, eventual consistency, or an unclear
+remote state, it must return `UNKNOWN`. The store cannot replace that
+domain-specific authority. After `NOT_APPLIED`, an explicit new `PREPARED`
+generation for the same operation is possible; authorization, fresh inputs, and
+processes must be checked again. An already `COMMITTED` operation causes no
+further effect on a repeated `executeEffect`.
 
-Ein nebenläufiger Scope-/Checkpoint-Wechsel während der Wirkung blockiert den
-veralteten Abschluss. Recovery muss den neuen Zustand lesen und ausschließlich
-den Readback nachholen. Niemals den Effekt wegen eines Persistenzfehlers wiederholen.
+A concurrent scope or checkpoint change during the effect blocks the stale
+completion. Recovery must read the new state and only catch up on the read-back.
+Never repeat the effect because of a persistence error.

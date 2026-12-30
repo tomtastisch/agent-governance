@@ -1,136 +1,129 @@
-# Installerarchitektur 1.0
+# Installer Architecture
 
-> Nicht normative Architekturreferenz. Maßgeblich bleiben das Bundle und der getestete öffentliche
-> CLI-Vertrag.
+> Non-normative architecture reference. The bundle and the tested public CLI contract remain
+> authoritative.
 
-## Init-Onboarding und Dependency-Grenze
+## Init Onboarding and the Dependency Boundary
 
-Der normale öffentliche Einstieg ist exakt `npm i @tomtastisch/agent-governance` gefolgt von
-`npx agent-governance init`. Für die Harness-Ziele orchestriert `init` die vorhandene Transaktion
-`status -> plan -> [Bestätigung] -> install|update -> verify`; Runtime-Abhängigkeiten werden vorab
-durch die deklarativen
-`package.json.dependencies` und das Lockfile geliefert. Der Init-Pfad startet weder npm, pnpm,
-yarn oder bun noch einen Package-Manager-Bootstrap und enthält keinen Self-Install-, Repair- oder
-bedingten Nachladepfad. Fehlt eine direkte Runtime-Abhängigkeit, schlägt das Paket fail-closed fehl.
+The normal public entry point is exactly `npm i @tomtastisch/agent-governance` followed by
+`npx agent-governance init`. For the harness targets, `init` orchestrates the existing transaction
+`status -> plan -> [confirmation] -> install|update -> verify`; runtime dependencies are supplied
+up front by the declarative `package.json.dependencies` and the lockfile. The init path starts
+neither npm, pnpm, yarn, nor bun, runs no package-manager bootstrap, and contains no self-install,
+repair, or conditional on-demand loading path. If a direct runtime dependency is missing, the
+package fails closed.
 
-Vor der Transaktion nutzt `init` eine begrenzte, passive und nicht mutierende Discovery als
-Auswahlunterstützung. Unterstützte Harnesses werden als editierbarer Default vorausgewählt und
-ihre Zielpfade aus der Support-/Binding-SSOT abgeleitet. Die bewusste Auswahl erzeugt explizite
-Transaktionsziele; Status und Pläne werden für alle Ziele vor einer gemeinsamen Bestätigung
-ermittelt. Diese Bestätigung autorisiert ausschließlich die Mutation der Harness-Ziele.
+Before the transaction, `init` uses bounded, passive, non-mutating discovery as a selection aid.
+Supported harnesses are preselected as an editable default, and their target paths are derived
+from the support/binding SSOT. The deliberate selection produces explicit transaction targets;
+status and plans are determined for all targets before a single shared confirmation. That
+confirmation authorizes only the mutation of the harness targets.
 
-Zwischen Harness-Auswahl und Target-Plan bereitet der vollständige Init-Ablauf die GitHub CLI
-`gh` vor. Eine Installation über den unterstützten Homebrew-/apt-Pfad und der provider-native
-Web-Login benötigen jeweils eine eigene `USER:`-Freigabe und einen frischen Read-back.
-Diese Tool-Aktionen können bereits vor der Target-Bestätigung mutieren; ein späterer Abbruch
-der Target-Einrichtung macht sie nicht rückgängig. Das strukturierte Abbruchergebnis enthält
-die bereits abgeschlossenen Tool-Ergebnisse. `init --skip-tools` überspringt ausschließlich
-diese Preparation; `init tools` führt ausschließlich sie aus. Der Bootstrap-Ausschluss für
-Runtime-Abhängigkeiten bleibt bestehen.
+Between harness selection and the target plan, the full init flow prepares the GitHub CLI `gh`.
+Installation through the supported Homebrew/apt path and the provider-native web login each
+require their own `USER:` approval and a fresh read-back. These tool actions may already mutate
+state before the target confirmation; a later abort of target setup does not undo them. The
+structured abort result contains the tool results already completed. `init --skip-tools` skips
+only this preparation; `init tools` runs only it. The bootstrap exclusion for runtime dependencies
+remains in force.
 
-Die Installed-Harness-Erkennung des `init`-Screens ist auf einen einzelnen Adapter hinter
-`HarnessDiscoveryPort` beschränkt. Dessen generierte Metadaten stammen aus dem exakt
-geprüften veröffentlichten `@agntn/harnesses`-Archiv; die passive `which`-/`where`-Prüfung
-erhält die bisherige `getAllHarnesses()`-/`isInstalled()`-Semantik ohne Fremd-Runtime.
-Der verpflichtende Projektionscheck verhindert eine manuell gepflegte zweite Liste.
-Keine erkannte Harness-CLI wird gestartet. Welcher erkannte Harness automatisch unterstützt wird und
-welches Binding-/Entry-Ziel zulässig ist, entscheidet allein die Agent-Governance-Support-/Binding-SSOT;
-Daten oder Pfade aus der Dependency werden niemals automatisch als Binding-Ziel übernommen.
+Installed-harness detection on the `init` screen is confined to a single adapter behind
+`HarnessDiscoveryPort`. Its generated metadata comes from the exactly verified published
+`@agntn/harnesses` archive; the passive `which`/`where` check preserves the previous
+`getAllHarnesses()`/`isInstalled()` semantics without a third-party runtime. The mandatory
+projection check prevents a manually maintained second list. No detected harness CLI is started.
+Which detected harness is automatically supported, and which binding/entry target is admissible,
+is decided solely by the Agent Governance support/binding SSOT; data or paths from the dependency
+are never adopted automatically as a binding target.
 
-## Architektur
+## Architecture
 
-`GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK` trennt drei Verantwortungen: Der Releaseverifier akzeptiert
-nur ein geschlossenes, digestgebundenes Bundle; der Targetvalidator akzeptiert nur explizite
-kanonische Pfade ohne Symlinks oder Escape; die Transaktion aktiviert Release-Metadaten und genau
-einen generischen Markdown-Block. Der generische Installer-/Runtime-/Release-Verifier-Core besitzt
-kein ad-hoc Harnesswissen; konkrete Harnessidentitäten existieren nur in ausdrücklich autorisierten
-Support-, Binding- und Kompatibilitätsflächen, insbesondere der Init-Support-/Binding-SSOT.
-Der Paket- und Stagingpfad validiert ausschließlich den aktuellen semantischen Governance-Contract.
-Bereits installierte Releases verwenden denselben Byte-, Inventar-, Pfad- und Digestverifier, aber
-eine explizite geschlossene Liste historisch veröffentlichter Contract-Varianten. Unbekannte
-zukünftige Varianten und jede Inhaltsabweichung bleiben fail-closed.
+`GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK` separates three responsibilities: the release verifier
+accepts only a closed, digest-bound bundle; the target validator accepts only explicit canonical
+paths without symlinks or escape; the transaction activates release metadata and exactly one
+generic Markdown block. The generic installer/runtime/release-verifier core has no ad-hoc harness
+knowledge; concrete harness identities exist only in explicitly authorized support, binding, and
+compatibility surfaces, in particular the init support/binding SSOT. The package and staging path
+validates only the current semantic governance contract. Already installed releases use the same
+byte, inventory, path, and digest verifier, but with an explicit closed list of historically
+published contract variants. Unknown future variants and any content deviation remain fail-closed.
 
-Die aktive Installation verwendet `releases/<version>/bundle`, pro explizitem Ziel eine atomar
-ersetzte `bindings/<binding-id>/current.json` und `backups/<binding-id>/<transaction-id>`. Der
-symlinkfreie Current-Vertrag vermeidet eine
-zweite Link-Vertrauensklasse. Der sicherheitskritische Entry-Detach verwendet einen
-receipt-eindeutigen Sibling-Basename im bereits autoritativ identifizierten Entry-Parent. Die
-repo-eigene Node-API-Primitive öffnet diesen Parent mit `O_DIRECTORY|O_NOFOLLOW`, gleicht den
-Handle gegen die vorher erfasste Identität ab und führt ausschließlich validierte einzelne
-Basenames aus: Linux verwendet
-`renameat2(..., RENAME_NOREPLACE)`, Darwin `renameatx_np(..., RENAME_EXCL)`. Es existiert kein
-pathname-basierter Fallback; fehlende Plattform-, Binary-, Syscall- oder Dateisystemfähigkeit
-blockiert produktive Mutation fail-closed. Diese Primitive ist No-Clobber und parentgebunden,
-aber kein Inode-Compare-and-Rename gegen einen bösartigen Same-UID-Final-Component-Swap im
-letzten Kernel-Race-Fenster; die enge Grenze ist im
-[Threat Model](installer-threat-model.md#out-of-atomic-guarantee) definiert. Vor jedem weiteren
-produktiven Rename werden beobachtbare Identitäten erneut geprüft;
-Backup, Staging, Aktivierung, Verifikation und Rollback haben geschlossene Zustände.
-Current-, Local-Rules-, Receipt- und Lockdateien werden über native, identitätsgebundene Parent-
-dirfds ersetzt oder entfernt. Eine rückstandsfreie Probe führt den exklusiven Rename auf jedem
-betroffenen Dateisystem vor der ersten produktiven Mutation real aus.
+The active installation uses `releases/<version>/bundle`, one atomically replaced
+`bindings/<binding-id>/current.json` per explicit target, and
+`backups/<binding-id>/<transaction-id>`. The symlink-free current contract avoids a second link
+trust class. The security-critical entry detach uses a receipt-unique sibling basename in the
+already authoritatively identified entry parent. The repository's own Node-API primitive opens
+this parent with `O_DIRECTORY|O_NOFOLLOW`, checks the handle against the previously captured
+identity, and executes only validated single basenames: Linux uses
+`renameat2(..., RENAME_NOREPLACE)`, Darwin `renameatx_np(..., RENAME_EXCL)`. There is no
+pathname-based fallback; missing platform, binary, syscall, or filesystem capability blocks
+productive mutation fail-closed. This primitive is no-clobber and parent-bound, but it is not an
+inode compare-and-rename against a malicious same-UID final-component swap in the last kernel race
+window; the narrow boundary is defined in the
+[threat model](installer-threat-model.md#out-of-atomic-guarantee). Before every further productive
+rename, observable identities are rechecked; backup, staging, activation, verification, and
+rollback have closed states. Current, local-rules, receipt, and lock files are replaced or removed
+through native, identity-bound parent dirfds. A residue-free probe performs the exclusive rename
+for real on every affected filesystem before the first productive mutation.
 
-![Detaillierte Übersicht über Bindings, normative Dateien, Routing und Laufzeitfluss.](../assets/diagrams/governance-architecture.png)
+![Detailed overview of bindings, normative files, routing, and runtime flow.](../assets/diagrams/governance-architecture.png)
 
-## Installation und Lifecycle
+## Installation and Lifecycle
 
-Eine Transaktion materialisiert ausschließlich eine globale, explizit gewählte Bindung:
-`--scope global`, ein absoluter kanonischer `--installation-root`, ein absoluter kanonischer
-`--target-root` und ein relativer Markdownpfad in `--entry-file`. Es gibt kein Defaultziel, keinen
-cwd-Fallback, keine aus Produktidentität abgeleitete Zielannahme und keine Projektinstallation. Die
-[Harness-Rezepte](harness-recipes.md) helfen allein bei der manuellen Auswahl eines verifizierten
-Ziels; sie verändern diesen Pfadvertrag nicht.
+A transaction materializes exactly one global, explicitly chosen binding: `--scope global`, an
+absolute canonical `--installation-root`, an absolute canonical `--target-root`, and a relative
+Markdown path in `--entry-file`. There is no default target, no cwd fallback, no target assumption
+derived from product identity, and no project installation. The
+[harness recipes](harness-recipes.md) only help with the manual selection of a verified target;
+they do not change this path contract.
 
-Vor der Entry-Mutation erstellt der Installer ein Backup und verifiziert es per Read-back. Das
-Release unter `releases/<version>/bundle` wird vollständig gegen Inventar und Digests geprüft. Im
-stabilen Zustand sind `bindings/<binding-id>/current.json` und die gebundene Receiptkopie unter
-`backups/<binding-id>/<transaction-id>` bytegleich. `PREPARED`, `COMMITTED` und `ROLLED_BACK`
-klassifizieren Recoveryzustände. `SIGINT` und `SIGTERM` werden serialisiert behandelt; bei
-`SIGKILL`, Stromausfall oder Dateisystemdefekten entscheidet allein der verifizierte
-Recoveryvertrag. Das zugehörige Exitverhalten gehört zur
-[Installer-CLI-Referenz](installer-cli-reference.md#exitverhalten).
+Before the entry mutation, the installer creates a backup and verifies it by read-back. The
+release under `releases/<version>/bundle` is checked in full against inventory and digests. In
+the stable state, `bindings/<binding-id>/current.json` and the bound receipt copy under
+`backups/<binding-id>/<transaction-id>` are byte-identical. `PREPARED`, `COMMITTED`, and
+`ROLLED_BACK` classify recovery states. `SIGINT` and `SIGTERM` are handled in a serialized
+manner; for `SIGKILL`, power loss, or filesystem defects, only the verified recovery contract
+decides. The corresponding exit behavior belongs to the
+[installer CLI reference](installer-cli-reference.md#exit-behavior).
 
 ## Managed Block
 
-Der V1-Block enthält Version, kanonischen Installationsroot, normative Bootstrap-/Manifestpfade,
-Governance-, Manifest- und vollständigen Bundledigest, die Pre-Response-Ladepflicht, die Trennung
-lokaler Regeln und Fail-closed-Verhalten. Er beginnt mit
-`<!-- BEGIN AGENT_GOVERNANCE_MANAGED_V1 -->` und endet mit
-`<!-- END AGENT_GOVERNANCE_MANAGED_V1 -->`. Außenbytes und vorhandene LF-/CRLF-Zeilenenden bleiben
-erhalten; doppelte, unvollständige, fremde oder manipulierte Marker scheitern fail-closed. Update
-ersetzt und Uninstall entfernt ausschließlich den verwalteten Block; Rollback stellt die
-vollständige vorherige Datei wieder her.
+The V1 block contains the version, the canonical installation root, the normative bootstrap and
+manifest paths, the governance, manifest, and full bundle digests, the pre-response loading
+obligation, the separation of local rules, and fail-closed behavior. It begins with
+`<!-- BEGIN AGENT_GOVERNANCE_MANAGED_V1 -->` and ends with
+`<!-- END AGENT_GOVERNANCE_MANAGED_V1 -->`. The outside bytes and existing LF/CRLF line endings are
+preserved; duplicate, incomplete, foreign, or tampered markers fail closed. Update replaces, and
+uninstall removes, only the managed block; rollback restores the complete previous file.
 
-Für die crash-sichere, konkurrenzfeste Entry-Wiederherstellung reserviert Rollback neben der
-Entry-Datei ein receipt-spezifisches `.<entry>.agent-governance-<transaction-id>.restore/` mit
-Modus `0700`. Dessen identitätsgebundene `entry.bin` bleibt nach erfolgreichem Rollback als
-Recovery-Evidenz erhalten und wird weder von Uninstall noch durch spätere Transaktionen implizit
-gelöscht. JSON-Strukturen und Feldsemantik gehören ausschließlich zu den
-[JSON-Schemas](installer-json-schemas.md).
+For crash-safe, concurrency-resistant entry recovery, rollback detaches the live entry file to a
+receipt-specific sibling file `.<entry>.agent-governance-<transaction-id>.restore.bin` next to the
+entry file, while the verified backup payload is held as `entry.bin` under
+`backups/<binding-id>/<transaction-id>`. The detached sibling file remains after a successful
+rollback as recovery evidence, and neither uninstall nor later transactions delete it implicitly.
+JSON structures and field semantics belong exclusively to the
+[JSON schemas](installer-json-schemas.md).
 
-## Update, Uninstall und Recovery
+## Update, Uninstall, and Recovery
 
-Update ersetzt nur den eigenen Block und Current-Metadaten nach vollständig verifiziertem Staging.
-Uninstall entfernt nur Block und aktive Metadaten; versionierte Releases und Backups bleiben für
-Rollback erhalten. Rollback liest ausschließlich das geschlossene letzte Receipt und stellt
-Entry- und Current-Bytes idempotent wieder her. Ein ownergebundener installationsrootweiter Lock schließt
-parallele Mutationen fail-closed aus und kann bei Recovery nur für einen nachweislich nicht lebenden
-Owner atomar übernommen werden. Digestgebundene Pre-/Postimages und vollständige Restore-Vorprüfung
-verhindern Teilmutationen; aktive Fremdbindungen schützen gemeinsam referenzierte Releases und lokale
-Regeln vor einem veralteten Rollback. Ein `PREPARED`-Receipt blockiert neue Mutationen,
-bis Recovery ausgeführt wurde. Ein gemeinsamer Installationsroot verwaltet mehrere explizite
-Target-/Entry-Bindings unabhängig. Top-Level- und Backup-Receipt sind im stabilen Zustand bytegleich;
-write-order-konforme Zwischenzustände mit identischen unveränderlichen Feldern erzwingen Recovery und
-werden durch den idempotenten Rollback geschlossen. Eine erst nach beiden Commit-Schreibvorgängen
-erkannte gemeinsame Postimage-Abweichung demotiert zuerst das Backup- und danach das Top-Level-Receipt
-crash-sicher auf `PREPARED`, bevor ein Rollback versucht wird.
-Das Receipt bindet zusätzlich die erwarteten Identitäten von Entry-Parent, Installationsroot,
-Binding-Root, Releases-Root sowie den gegebenenfalls vorhandenen Release- und Local-Rules-Parent.
-Ein später beobachtbarer Austausch eines dieser Container blockiert Recovery vor dessen Mutation.
-Ein neu aktivierter Release bleibt nach fehlgeschlagener Transaktion als vollständig verifiziertes,
-unreferenziertes Recoveryartefakt erhalten, statt über einen rekursiv erneut aufgelösten Pathname
-entfernt zu werden.
-Die receipt-spezifische Sibling-Detach-Datei bleibt als Recoveryevidenz erhalten. Der Installer
-entfernt sie nicht pathname-basiert und löscht dadurch bei einem späteren Namensaustausch keine
-fremden Bytes. Auch die Wiederanlage des gewünschten Entry-Postimages erfolgt exklusiv über den
-identitätsgebundenen Parent-dirfd.
+Update replaces only its own block and the current metadata, after fully verified staging.
+Uninstall removes only the block and the active metadata; versioned releases and backups remain
+available for rollback. Rollback reads only the closed latest receipt and restores entry and
+current bytes idempotently. An owner-bound, installation-root-wide lock excludes parallel
+mutations fail-closed and, during recovery, can be taken over atomically only for a provably
+non-living owner. Digest-bound pre/postimages and a complete restore pre-check prevent partial
+mutations; active foreign bindings protect jointly referenced releases and local rules from a
+stale rollback. A `PREPARED` receipt blocks new mutations until recovery has run. A shared
+installation root manages several explicit target/entry bindings independently. The top-level and
+backup receipts are byte-identical in the stable state; write-order-conformant intermediate states
+with identical immutable fields force recovery and are closed by the idempotent rollback. A shared
+postimage deviation detected only after both commit writes first demotes the backup receipt and
+then the top-level receipt to `PREPARED` in a crash-safe manner, before a rollback is attempted.
+The receipt additionally binds the expected identities of the entry parent, installation root,
+binding root, and releases root, as well as the release and local-rules parents where present. A
+later observable exchange of any of these containers blocks recovery before its mutation. A newly
+activated release remains after a failed transaction as a fully verified, unreferenced recovery
+artifact, instead of being removed through a recursively re-resolved pathname. The receipt-specific
+sibling detach file is retained as recovery evidence. The installer does not remove it by pathname
+and therefore does not delete foreign bytes if the name is later exchanged. Re-creating the desired
+entry postimage likewise happens exclusively through the identity-bound parent dirfd.

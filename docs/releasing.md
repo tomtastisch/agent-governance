@@ -1,67 +1,77 @@
-# Release-Metadaten vorbereiten
+# Preparing Release Metadata
 
-`VERSION` ist die einzige Versionsauthority. Das Release-Datum stammt ausschließlich
-vom eindeutigen, ersten versionierten Abschnitt in `CHANGELOG.md`, dessen Version
-`VERSION` entspricht. Der Abschnitt trägt ein gültiges Datum in der Form
+`VERSION` is the only version authority. The release date comes exclusively
+from the unique first versioned section in `CHANGELOG.md` whose version matches
+`VERSION`. That section carries a valid date in the form
 `## [<VERSION>] — YYYY-MM-DD`.
 
-## Vorbereitung im bestehenden Liefer-/Release-PR
+## Preparation in the Existing Delivery/Release PR
 
-Fachliche Changelog-Einträge werden während der Umsetzung unter `[Unreleased]` gepflegt.
-Der Release Owner bestimmt Bump-Intent oder Zielversion und ein bewusstes Release-Datum.
-Das Repositorytool materialisiert daraus die Metadaten im **selben bereits autorisierten
-Liefer-/Release-PR** vor dessen finalem Exact-Head-Gate:
+Domain changelog entries are maintained under `[Unreleased]` during
+implementation. The release owner determines the bump intent or target version
+and a deliberate release date. The repository tool materializes the metadata
+from those inputs in the **same already-authorized delivery/release PR**, before
+its final exact-head gate:
 
 ```sh
 python3 tools/prepare_release.py --bump minor --date YYYY-MM-DD
-# Alternativ ein explizites SemVer-Ziel:
+# Alternatively, an explicit SemVer target:
 python3 tools/prepare_release.py --target X.Y.Z --date YYYY-MM-DD
 ```
 
-`--bump` akzeptiert `patch`, `minor` oder `major` aus einer stabilen `VERSION` ohne
-Buildmetadaten; für Prereleases/Buildmetadaten ist ein explizites Ziel erforderlich.
-`--target` verlangt strikt gültiges SemVer mit höherer Präzedenz. Derselbe explizite Zielwert
-ist idempotent, sofern Release-Datum und kanonisch leerer Unreleased-Bereich übereinstimmen.
-Ein Downgrade oder nur geänderte Buildmetadaten bei gleicher Präzedenz scheitern geschlossen.
-Das obligatorische Datum hat keinen Uhr-Fallback; nach dem Cut bleibt allein der datierte
-CHANGELOG-Abschnitt seine Authority. Ein Issue darf das fachliche Releaseziel ausdrücken,
-ersetzt aber niemals `VERSION` als technische Versionsauthority.
+`--bump` accepts `patch`, `minor`, or `major` from a stable `VERSION` without
+build metadata; prereleases and build metadata require an explicit target.
+`--target` requires strictly valid SemVer with higher precedence. Repeating the
+same explicit target is idempotent provided the release date and the canonically
+empty Unreleased section match. A downgrade, or changed build metadata at equal
+precedence, fails closed. The mandatory date has no clock fallback; after the
+cut, the dated CHANGELOG section alone remains its authority. An issue may
+express the domain release goal, but it never replaces `VERSION` as the
+technical version authority.
 
-Der Cut übernimmt den vorhandenen Unreleased-Inhalt bytegleich in den neuen Releaseabschnitt
-und setzt dessen bisherige Kategorien in derselben Reihenfolge auf `- Keine.` sowie den
-Breaking-Marker auf `none` zurück. Das Repositoryformat ist UTF-8/LF. Mehrdeutige Überschriften,
-doppelte Kategorien/Marker, ungültige Versionen und inkonsistente Historie werden abgewiesen.
+The cut carries the existing Unreleased content byte-for-byte into the new
+release section and resets its previous categories, in the same order, to the
+literal placeholder `- Keine.` and the breaking marker to `none`. (The
+placeholder text is part of the repository changelog format and is written
+exactly as shown.) The repository format is UTF-8/LF. Ambiguous headings,
+duplicate categories or markers, invalid versions, and inconsistent history are
+rejected.
 
-Prepare prüft einen isolierten Kandidaten mit den bestehenden Version-, Citation-, Manifest-
-und Tree-Primitiven. Erst danach übernimmt die vorhandene transaktionale Sync-/Rollback-Primitive
-die sechs Metadatendateien gemeinsam. Reguläre Eingaben werden an ihre Dateiidentitäten gebunden;
-beobachtbare Änderungen während der Vorbereitung, Symlinks und unsichere Dateitypen blockieren
-die Übernahme. Fehler vor Übernahme verändern keine Release-Metadaten. Die Kopie erhält
-prüfrelevante leere Verzeichnisse und verschachtelte
-Payload-Pfade; Traversierungsfehler brechen ab. Private lokale Regeln, `profile/profile.md`
-und Root-`.env`-Dateien werden nicht kopiert. Auch ein idempotenter No-op prüft seine
-Eingabeidentitäten unmittelbar vor erfolgreicher Rückkehr erneut. Abfangbare Schreibfehler
-werden zurückgerollt. SIGKILL/Stromausfall oder ein fehlgeschlagener Rollback sind keine zugesagte
-Mehrdatei-Crash-Atomarität: erhaltene `.sync-version-*`-Backups erfordern Prüfung vor Wiederholung.
-Concurrent Writer während der finalen Rename-Sequenz sind wie bei der bestehenden Sync-Primitive
-außerhalb einer atomaren Inode-CAS-Garantie; Prepare nur im exklusiv verwendeten Worktree ausführen.
+Prepare checks an isolated candidate with the existing version, citation,
+manifest, and tree primitives. Only then does the existing transactional
+sync/rollback primitive adopt the six metadata files together: `VERSION`,
+`CHANGELOG.md`, `package.json`, `package-lock.json`, `CITATION.cff`, and
+`release.files.sha256`. Regular inputs are bound to their file identities;
+observable changes during preparation, symlinks, and unsafe file types block
+adoption. Errors before adoption change no release metadata. The candidate copy
+preserves check-relevant empty directories and nested payload paths; traversal
+errors abort. Private local rules, `profile/profile.md`, and root `.env` files
+are not copied. Even an idempotent no-op re-checks its input identities
+immediately before returning successfully. Catchable write errors are rolled
+back. SIGKILL, power loss, or a failed rollback are not promised multi-file
+crash atomicity: retained `.sync-version-*` backups require inspection before
+retrying. Concurrent writers during the final rename sequence are, as with the
+existing sync primitive, outside an atomic inode-CAS guarantee; run prepare only
+in an exclusively used worktree.
 
-Für Agent Governance gilt: **kein separater Version-only-PR als normaler Release-Schritt**
-und kein ungeprüfter Post-Merge-Versionscommit auf `main`. Reihenfolge:
+For Agent Governance: **no separate version-only PR as a normal release step**
+and no unchecked post-merge version commit on `main`. The order is:
 
 ```text
-Implementierung → Prepare Release → finaler Exact Head → relevante CI → QA/SEC → Merge
+Implementation → Prepare Release → final exact head → relevant CI → QA/SEC → Merge
 ```
 
-Metadatenänderungen invalidieren die davon betroffene Evidence gemäß DEL-002/DEL-006.
-Die vorhandene CI prüft den neuen Head: Release-Metadaten, Konsistenz-/Drift-Tests,
-Installer-/Package-/Plattformgates und Prepare-Contracts in der Python-Suite.
-Historische Pläne dokumentieren ihren damaligen Stand und sind keine aktuelle Release-Authority.
+Metadata changes invalidate the evidence they affect under DEL-002/DEL-006. The
+existing CI checks the new head: release metadata, consistency/drift tests,
+installer/package/platform gates, and the prepare contracts in the Python suite.
+Historical plans document their state at the time and are not a current release
+authority.
 
-## Bestehende Projektionen und Diagnose
+## Existing Projections and Diagnostics
 
-Prepare orchestriert diese bestehenden Primitiven; sie bleiben einzeln für Diagnose und
-gezielten Projektionsabgleich verfügbar, sind aber kein zweiter normaler Bump-Pfad:
+Prepare orchestrates these existing primitives; they remain individually
+available for diagnostics and targeted projection alignment, but they are not a
+second normal bump path:
 
 ```sh
 python3 tools/sync_version.py
@@ -71,49 +81,61 @@ python3 tools/release_check.py tree
 python3 tools/release_manifest.py check
 ```
 
-Der Citation-Sync schreibt nur `CITATION.cff.version` und `date-released` und entfernt
-`commit`. Andere CFF-Inhalte bleiben bytegleich. Eine erneute Ausführung ist
-idempotent. Die CFF verwendet eindeutige, unquotierte Root-Schlüssel und einfache,
-einzeilige Releasewerte. Die unterstützte YAML-Teilmenge umfasst einfache
-Root-Skalare, eingerückte Textblöcke, Autorenlisten aus einfachen Mappings und
-Keyword-Listen. Andere Strukturen, mehrdeutige Formen, fehlende Releasefelder,
-Steuerzeichen oder Symlink-Eingaben werden abgewiesen. LF-, CRLF- und CR-Zeilenenden
-bleiben erhalten. Das ist eine Layoutprüfung, keine vollständige CFF-Schemaprüfung. Es gibt keine Datumsoption und keinen Zeitstempel aus der Uhr.
+The citation sync writes only `CITATION.cff.version` and `date-released` and
+removes `commit`. Other CFF content remains byte-identical, and re-running is
+idempotent. The CFF uses unique, unquoted root keys and simple single-line
+release values. The supported YAML subset comprises simple root scalars,
+indented text blocks, author lists of simple mappings, and keyword lists. Other
+structures, ambiguous forms, missing release fields, control characters, and
+symlink inputs are rejected. LF, CRLF, and CR line endings are preserved. This
+is a layout check, not a complete CFF schema validation. There is no date
+option and no timestamp taken from the clock.
 
-Das bestehende Release-Metadaten-Gate prüft die CFF-Projektionen unabhängig vom
-Schreibvorgang. Fehlender Sync, Versions-/Datumsdrift und ein `commit`-Feld blockieren
-die Tree-Prüfung sowie die Metadatenprüfung vor Tag/Release/Registry-Aktionen.
-Tag- und Release-Checks lesen CFF und CHANGELOG zusätzlich aus regulären Blobs des
-aufgelösten Tag-Commits; eine spätere Korrektur auf `main` verdeckt keinen Tag-Drift.
+The existing release-metadata gate checks the CFF projections independently of
+the write path. A missing sync, version/date drift, or a `commit` field blocks
+the tree check and the metadata check before tag, release, or registry actions.
+Tag and release checks additionally read the CFF and CHANGELOG from regular
+blobs of the resolved tag commit; a later correction on `main` hides no tag
+drift.
 
-## Veröffentlichung und Read-back
+## Publication and Read-back
 
-Prepare erzeugt keinen Commit, Tag oder zusätzlichen PR und führt keine GitHub-/npm-Mutation aus.
-**Prepare ist keine Veröffentlichung und keine Merge-/Publishing-Freigabe.**
-Anschließend gelten unverändert die Repository-Gates und unabhängigen Reviews,
-der geschützte PR-/Merge-Weg, der signierte `v<VERSION>`-Tag und der Workflow
-`Trusted Release Tag Gate`. Nach Veröffentlichung des GitHub-Releases wird
-`Trusted npm Publish` auf `main` mit dem signierten Tag und dem für die Version
-vorgesehenen Dist-Tag ausgeführt. Veröffentlichung und Provenance benötigen
-Remote-Readbacks. Ein Zenodo-Record oder DOI gilt erst nach öffentlicher
-Verifikation als vorhanden; die CFF allein belegt keine abgeschlossene Archivierung.
+Prepare creates no commit, tag, or additional PR and performs no GitHub or npm
+mutation. **Prepare is not publication and not a merge or publishing approval.**
+Afterwards, the repository gates and independent reviews, the protected
+PR/merge path, the signed `v<VERSION>` tag, and the `Trusted Release Tag Gate`
+workflow apply unchanged. That workflow is dispatched manually on `main` with
+the tag as input and verifies tag name, commit reachability from `main`, the
+tag tree's metadata, and the tag signature against the pinned trust anchor;
+neither it nor prepare creates the tag. After the GitHub release is published,
+`Trusted npm Publish` is dispatched on `main` with the signed tag and the
+dist-tag intended for the version (`latest` for a stable version, `next` for a
+prerelease; the workflow enforces this pairing). It rebuilds and verifies the
+package at the signed tag, publishes through npm Trusted Publishing (OIDC) with
+provenance, and its read-back job verifies the published version, the dist-tag,
+the registry integrity and shasum, the SLSA provenance attestation, and the
+registry signatures. Publication and provenance require these remote
+read-backs. No Zenodo record or DOI is created by any tool or workflow in this
+repository, and `CITATION.cff` carries no DOI field; a Zenodo record or DOI
+counts as existing only after public verification, and the CFF alone proves no
+completed archiving.
 
-## Release-Signierer ab 1.9.4
+## Release Signer from 1.9.4
 
-Der aktive ED25519-Signierer besitzt den öffentlichen Fingerprint
+The active ED25519 signer has the public fingerprint
 `SHA256:uyjvWTdBhXoi36eShLst/4GUNvvgOzUr2/B2XRFL1eM`.
-`.github/signing/allowed_signers` und der Release-Verifier pinnen ausschließlich diesen
-Schlüssel an den vorhandenen Principal und den Namespace `git`. Ab Version 1.9.4,
-einschließlich ihrer Prereleases, wird der bisherige Schlüssel nicht mehr akzeptiert.
+`.github/signing/allowed_signers` and the release verifier pin exclusively this
+key to the existing principal and the `git` namespace. From version 1.9.4,
+including its prereleases, the previous key is no longer accepted.
 
-Bestehende Tags bleiben unverändert. Für Tags bis einschließlich 1.9.3 verwendet der
-Verifier ausschließlich `.github/signing/legacy_allowed_signers` mit dem exakt gepinnten
-öffentlichen historischen Schlüssel. Dieser historische Prüfnachweis erteilt keine
-Signierberechtigung für neue Versionen. Fehlende, doppelte, unbekannte, symlinkte oder falsch
-gebundene Vertrauensanker werden weiterhin abgewiesen.
+Existing tags remain unchanged. For tags up to and including 1.9.3, the verifier
+uses exclusively `.github/signing/legacy_allowed_signers` with the exactly
+pinned historical public key. That historical verification proof grants no
+signing authorization for new versions. Missing, duplicate, unknown, symlinked,
+or wrongly bound trust anchors continue to be rejected.
 
-Private Schlüssel verbleiben lokal beziehungsweise im SSH-Agent. `gh` führt GitHub-Operationen
-und Workflow-Dispatches aus; lokale Signaturerzeugung und -prüfung erfolgen mit Git/SSH.
-Eine GitHub-Anmeldung ersetzt keine kryptografische Signieridentität. Vor Veröffentlichung
-muss der bestehende Trusted Release Tag Gate auf `main` erfolgreich sein; danach folgen
-GitHub Release, Trusted npm Publish und deren Readbacks.
+Private keys stay local or in the SSH agent. `gh` performs GitHub operations
+and workflow dispatches; local signature creation and verification happen with
+Git/SSH. A GitHub sign-in replaces no cryptographic signing identity. Before
+publication, the existing Trusted Release Tag Gate must succeed on `main`; the
+GitHub release, Trusted npm Publish, and their read-backs follow after that.

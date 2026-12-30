@@ -1,48 +1,48 @@
-# JSON-Schema-Vertrag
+# JSON Schema Contract
 
-> Nicht normative JSON-Referenz. Maßgeblich ist das geschlossene TypeScript-Schema.
+> Non-normative JSON reference. The closed TypeScript schema is authoritative. This document covers
+> the field semantics of the public JSON output.
 
-Erfolgsobjekte enthalten ausschließlich `schemaVersion`, `architecture`, `command`, `outcome`,
-`state`, `phase`, `rollbackStatus`, `capabilities` und optional `plan`. `schemaVersion` ist `1`,
-`architecture` ist `GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK`, und `outcome` ist bei Erfolg `SUCCESS`.
+Success objects contain only `schemaVersion`, `architecture`, `command`, `outcome`, `state`,
+`phase`, `rollbackStatus`, `capabilities`, and optionally `plan`. `schemaVersion` is `1`,
+`architecture` is `GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK`, and `outcome` is `SUCCESS` on success.
 
-Zulässige Zustände sind `FRESH`, `CURRENT`, `OUTDATED`, `DOWNGRADE_BLOCKED`, `ABSENT`, `TAMPERED`
-und `RECOVERY_REQUIRED`. Phasen sind `inspect`, `plan`, `backup`, `stage`, `activate`, `verify`
-und `rollback`. Capabilitywerte sind `FILESYSTEM_INSTALLED`, `BINDING_MATERIALIZED`,
-`DIGEST_VERIFIED` und `ROLLBACK_AVAILABLE`; `HARNESS_E2E_VERIFIED` wird nicht aus dem
-Dateisystem-CLI abgeleitet.
+Admissible states are `FRESH`, `CURRENT`, `OUTDATED`, `DOWNGRADE_BLOCKED`, `ABSENT`, `TAMPERED`,
+and `RECOVERY_REQUIRED`. Phases are `inspect`, `plan`, `backup`, `stage`, `activate`, `verify`, and
+`rollback`. Capability values are `FILESYSTEM_INSTALLED`, `BINDING_MATERIALIZED`,
+`DIGEST_VERIFIED`, and `ROLLBACK_AVAILABLE`; `HARNESS_E2E_VERIFIED` is not derived from the
+filesystem CLI.
 
-Ein Plan enthält Schema, Architektur, Command, Zustand, eine geordnete Ressourcenliste sowie die
-festen Negativfelder `harnessSpecificMutation: false`, `mcpMutation: false`,
-`hookMutation: false` und `approvalExpansion: false`. Ressourcen-IDs sind `release`,
-`current-metadata`, `entry-file`, `backup`, `receipt` und optional `local-rules`.
+A plan contains the schema, architecture, command, state, an ordered resource list, and the fixed
+negative fields `harnessSpecificMutation: false`, `mcpMutation: false`, `hookMutation: false`, and
+`approvalExpansion: false`. Resource IDs are `release`, `current-metadata`, `entry-file`, `backup`,
+`receipt`, and optionally `local-rules`.
 
-Fehlerausgaben besitzen ebenfalls `schemaVersion` und einen geschlossenen Outcome; für
-Transaktionsfehler kommen Phase, abstrakte Ressourcen-ID, Rollbackstatus und Fehlercode hinzu.
-Entry- oder Regelinhalt und daraus abgeleitete Fingerprints erscheinen nie im Schema.
+Error output likewise carries `schemaVersion` and a closed outcome; for transaction errors, the
+phase, abstract resource ID, rollback status, and error code are added. Entry or rules content and
+fingerprints derived from it never appear in the schema.
 
-Init-Ergebnisse verwenden den eigenen typisierten `InitResult`-Vertrag. Bei Unterbrechung oder
-späterem Setupfehler enthält `targets` die bereits vollständig eingerichteten und verifizierten
-Ziele. Setupfehler mit vorhandenen Tool- oder Zielergebnissen erhalten diese zusammen mit
-`reason: "SETUP_FAILED"`, `error` und den ursprünglichen Transaktionsfehler-Metadaten.
-Unterbrochene externe
-Tool-Mutationen einschließlich ihres Read-backs ergänzen optional `externalEffect` mit
-`state: "UNVERIFIED"`, `rollback: "NOT_ATTEMPTED"` und `guidance`. Die abstrakte `resourceId`
-unterscheidet `github_cli:inspect`, `github_cli:install` und `github_cli:login`. Dieser optionale
-Kontext führt keine persistente Tool-State-Authority und keine externe Rollbackzusage ein.
+Init results use their own typed `InitResult` contract. On interruption or a later setup failure,
+`targets` contains the targets already fully set up and verified. Setup failures with existing tool
+or target results carry them together with `reason: "SETUP_FAILED"`, `error`, and the original
+transaction error metadata. Interrupted external tool mutations, including their read-back,
+optionally add `externalEffect` with `state: "UNVERIFIED"`, `rollback: "NOT_ATTEMPTED"`, and
+`guidance`. The abstract `resourceId` distinguishes `github_cli:inspect`, `github_cli:install`, and
+`github_cli:login`. This optional context introduces no persistent tool-state authority and no
+external rollback promise.
 
-## Feldsemantik
+## Field Semantics
 
-- `schemaVersion` versioniert die Ausgabestruktur; Verbraucher dürfen nur Schema `1` als diesen
-  Vertrag lesen.
-- `architecture` identifiziert `GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK`; `command` nennt den
-  ausgeführten öffentlichen Command und `outcome` sein Ergebnis.
-- `state` beschreibt den klassifizierten Bindungszustand, `phase` den erreichten
-  Transaktionsschritt und `rollbackStatus` den Recoveryausgang.
-- `capabilities` nennt ausschließlich belegte Installerfähigkeiten. Insbesondere ist
-  `HARNESS_E2E_VERIFIED` keine durch die Dateisystem-CLI ableitbare Capability.
-- `plan` ist nur bei geplanten Operationen vorhanden und beschreibt Ressourcen sowie die festen
-  Negativfelder für Harness-, MCP-, Hook- und Approvalmutationen.
+- `schemaVersion` versions the output structure; consumers may read only schema `1` as this
+  contract.
+- `architecture` identifies `GLOBAL_EXPLICIT_PATH_MANAGED_BLOCK`; `command` names the executed
+  public command and `outcome` its result.
+- `state` describes the classified binding state, `phase` the transaction step reached, and
+  `rollbackStatus` the recovery outcome.
+- `capabilities` names only evidenced installer capabilities. In particular, `HARNESS_E2E_VERIFIED`
+  is not a capability derivable by the filesystem CLI.
+- `plan` is present only for planned operations and describes resources as well as the fixed
+  negative fields for harness, MCP, hook, and approval mutations.
 
-Das Exitverhalten der öffentlichen Commands steht in der
-[Installer-CLI-Referenz](installer-cli-reference.md#exitverhalten).
+The exit behavior of the public commands is documented in the
+[installer CLI reference](installer-cli-reference.md#exit-behavior).
