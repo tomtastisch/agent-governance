@@ -1,6 +1,6 @@
 {
   "name": "@tomtastisch/agent-governance",
-  "version": "1.9.8",
+  "version": "1.9.9",
   "description": "Interactive, transactional governance CLI for AI coding agents (Claude Code, Codex, OpenCode, OpenClaw): harness-neutral rules, safe reversible installation, resume checkpoints, and work-item classification",
   "keywords": [
     "agent-governance",
@@ -93,7 +93,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@clack/prompts": "1.9.0",
+    "@clack/prompts": "1.9.1",
     "@toon-format/toon": "4.4.0",
     "smol-toml": "1.9.1"
   }
