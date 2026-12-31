@@ -25,6 +25,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Breaking changes:** none
 
+## [1.9.9] — 2026-12-31
+
+### Added
+
+- Keine.
+
+### Changed
+
+- npm-Abhängigkeit `@clack/prompts` von `1.9.0` auf `1.9.1` aktualisiert.
+
+### Fixed
+
+- Keine.
+
+### Removed
+
+- Keine.
+
+**Breaking changes:** none
+
 ## [1.9.8] — 2026-12-30
 
 ### Added
